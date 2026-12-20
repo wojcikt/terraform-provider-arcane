@@ -1,0 +1,978 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "description": "Modern Docker Management, Designed for Everyone",
+    "title": "Arcane API",
+    "version": "3.4.2"
+  },
+  "paths": {
+    "/agents/{id}/containers": {
+      "get": {
+        "operationId": "list-containers",
+        "summary": "List containers",
+        "description": "Paginated list of containers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Environment ID",
+            "required": true,
+            "schema": {
+              "description": "Environment ID",
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "description": "Search query",
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "description": "Column to sort by",
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Sort direction",
+            "schema": {
+              "description": "Sort direction",
+              "type": "string",
+              "default": "asc"
+            },
+            "explode": false
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "description": "Optional grouping mode (for example: project)",
+            "schema": {
+              "description": "Optional grouping mode (for example: project)",
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "updates",
+            "in": "query",
+            "description": "Filter by update status (has_update, up_to_date, error, unknown)",
+            "schema": {
+              "description": "Filter by update status (has_update, up_to_date, error, unknown)",
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "standalone",
+            "in": "query",
+            "description": "Filter standalone containers only (true/false)",
+            "schema": {
+              "description": "Filter standalone containers only (true/false)",
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "description": "Filter by label key or key=value",
+            "schema": {
+              "description": "Filter by label key or key=value",
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filter by state (running, exited, paused, restarting, created, dead, stopped, unhealthy)",
+            "schema": {
+              "description": "Filter by state (running, exited, paused, restarting, created, dead, stopped, unhealthy)",
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "description": "Start index",
+            "schema": {
+              "description": "Start index",
+              "type": "integer",
+              "format": "int64",
+              "default": 0
+            },
+            "explode": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Limit",
+            "schema": {
+              "description": "Limit",
+              "type": "integer",
+              "format": "int64",
+              "default": 20
+            },
+            "explode": false
+          },
+          {
+            "name": "includeInternal",
+            "in": "query",
+            "description": "Include internal containers",
+            "schema": {
+              "description": "Include internal containers",
+              "type": "boolean",
+              "default": false
+            },
+            "explode": false
+          },
+          {
+            "name": "includeHidden",
+            "in": "query",
+            "description": "Include hidden containers",
+            "schema": {
+              "description": "Include hidden containers",
+              "type": "boolean",
+              "default": false
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerPaginatedResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "Containers"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health-check",
+        "summary": "Health check",
+        "description": "Check if the API is healthy",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "tags": [
+          "Health"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ContainerHostConfig": {
+        "type": "object",
+        "properties": {
+          "autoRemove": {
+            "type": "boolean"
+          },
+          "memory": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nanoCpus": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "networkMode": {
+            "type": "string"
+          },
+          "privileged": {
+            "type": "boolean"
+          },
+          "restartPolicy": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ContainerMount": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "driver": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "propagation": {
+            "type": "string"
+          },
+          "rw": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "destination"
+        ]
+      },
+      "ContainerNetworkEndpoint": {
+        "type": "object",
+        "properties": {
+          "aliases": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dnsNames": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "driverOpts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "endpointId": {
+            "type": "string"
+          },
+          "gateway": {
+            "type": "string"
+          },
+          "globalIPv6Address": {
+            "type": "string"
+          },
+          "globalIPv6PrefixLen": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gwPriority": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ipAddress": {
+            "type": "string"
+          },
+          "ipPrefixLen": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ipamConfig": {},
+          "ipv6Gateway": {
+            "type": "string"
+          },
+          "links": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "macAddress": {
+            "type": "string"
+          },
+          "networkId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ContainerNetworkSettings": {
+        "type": "object",
+        "properties": {
+          "networks": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ContainerNetworkEndpoint"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "networks"
+        ]
+      },
+      "ContainerPaginatedResponse": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "http://127.0.0.1:3552/api/schemas/ContainerPaginatedResponse.json"
+            ],
+            "readOnly": true
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ContainerStatusCounts"
+          },
+          "data": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContainerSummary"
+            }
+          },
+          "failedEnvironments": {
+            "description": "Environments whose results are missing from a multi-environment response",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentFailure"
+            }
+          },
+          "groups": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContainerSummaryGroup"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationResponse"
+          },
+          "resourceSortSupported": {
+            "type": "boolean"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "pagination",
+          "counts",
+          "success",
+          "resourceSortSupported"
+        ]
+      },
+      "ContainerPort": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string"
+          },
+          "privatePort": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "publicPort": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "privatePort"
+        ]
+      },
+      "ContainerResourceSample": {
+        "type": "object",
+        "properties": {
+          "blockReadBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "blockWriteBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cpuPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "memoryLimitBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "memoryUsageBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "networkRxBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "networkRxBytesPerSecond": {
+            "type": "number",
+            "format": "double"
+          },
+          "networkTxBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "networkTxBytesPerSecond": {
+            "type": "number",
+            "format": "double"
+          },
+          "pids": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sampleTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "sampleTime",
+          "memoryUsageBytes",
+          "memoryLimitBytes",
+          "blockReadBytes",
+          "blockWriteBytes",
+          "networkRxBytes",
+          "networkTxBytes",
+          "pids"
+        ]
+      },
+      "ContainerStatusCounts": {
+        "type": "object",
+        "properties": {
+          "runningContainers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stoppedContainers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalContainers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unhealthyContainers": {
+            "description": "Containers whose healthcheck reports unhealthy",
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatesAvailable": {
+            "description": "Standalone containers with a pending image update",
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "runningContainers",
+          "stoppedContainers",
+          "totalContainers",
+          "unhealthyContainers",
+          "updatesAvailable"
+        ]
+      },
+      "ContainerSummary": {
+        "type": "object",
+        "properties": {
+          "autoUpdateEnabled": {
+            "type": "boolean"
+          },
+          "autoUpdateInclude": {
+            "type": "boolean"
+          },
+          "command": {
+            "type": "string"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "environmentId": {
+            "description": "Environment the row came from in a multi-environment list",
+            "type": "string",
+            "readOnly": true
+          },
+          "environmentName": {
+            "description": "Display name of the environment the row came from",
+            "type": "string",
+            "readOnly": true
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "hostConfig": {
+            "$ref": "#/components/schemas/ContainerHostConfig"
+          },
+          "iconDarkUrl": {
+            "type": "string"
+          },
+          "iconLightUrl": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "imageId": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "mounts": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContainerMount"
+            }
+          },
+          "names": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "networkSettings": {
+            "$ref": "#/components/schemas/ContainerNetworkSettings"
+          },
+          "ports": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContainerPort"
+            }
+          },
+          "redeployDisabled": {
+            "type": "boolean"
+          },
+          "resourceSample": {
+            "$ref": "#/components/schemas/ContainerResourceSample"
+          },
+          "state": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updateInfo": {
+            "$ref": "#/components/schemas/ImageUpdateInfo"
+          },
+          "updateStrategy": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "labels",
+          "networkSettings",
+          "id",
+          "image",
+          "imageId",
+          "command",
+          "state",
+          "status",
+          "names",
+          "ports",
+          "mounts",
+          "hostConfig",
+          "created",
+          "autoUpdateEnabled"
+        ]
+      },
+      "ContainerSummaryGroup": {
+        "type": "object",
+        "properties": {
+          "groupName": {
+            "type": "string"
+          },
+          "items": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ContainerSummary"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "groupName",
+          "items"
+        ]
+      },
+      "EnvironmentFailure": {
+        "type": "object",
+        "properties": {
+          "environment": {
+            "description": "Environment that failed",
+            "$ref": "#/components/schemas/EnvironmentRef"
+          },
+          "message": {
+            "description": "Why the environment's results are missing",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "environment",
+          "message"
+        ]
+      },
+      "EnvironmentRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Environment ID",
+            "type": "string"
+          },
+          "name": {
+            "description": "Environment display name",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'",
+            "type": "string"
+          },
+          "message": {
+            "description": "Error message text",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value at the given location"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ErrorModel": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "http://127.0.0.1:3552/api/schemas/ErrorModel.json"
+            ],
+            "readOnly": true
+          },
+          "detail": {
+            "description": "A human-readable explanation specific to this occurrence of the problem.",
+            "type": "string",
+            "examples": [
+              "Property foo is required but is missing."
+            ]
+          },
+          "errors": {
+            "description": "Optional list of individual error details",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            }
+          },
+          "instance": {
+            "description": "A URI reference that identifies the specific occurrence of the problem.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "https://example.com/error-log/abc123"
+            ]
+          },
+          "status": {
+            "description": "HTTP status code",
+            "type": "integer",
+            "format": "int64",
+            "examples": [
+              400
+            ]
+          },
+          "title": {
+            "description": "A short, human-readable summary of the problem type. This value should not change between occurrences of the error.",
+            "type": "string",
+            "examples": [
+              "Bad Request"
+            ]
+          },
+          "type": {
+            "description": "A URI reference to human-readable documentation for the error.",
+            "type": "string",
+            "format": "uri",
+            "default": "about:blank",
+            "examples": [
+              "https://example.com/errors/example"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "http://127.0.0.1:3552/api/schemas/HealthResponse.json"
+            ],
+            "readOnly": true
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ]
+      },
+      "ImageUpdateInfo": {
+        "type": "object",
+        "properties": {
+          "authMethod": {
+            "type": "string"
+          },
+          "authRegistry": {
+            "type": "string"
+          },
+          "authUsername": {
+            "type": "string"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "blockedReason": {
+            "type": "string"
+          },
+          "checkTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currentCreated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currentDigest": {
+            "type": "string"
+          },
+          "currentVersion": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "hasUpdate": {
+            "type": "boolean"
+          },
+          "latestCreated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latestDigest": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": "string"
+          },
+          "responseTimeMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updateType": {
+            "type": "string"
+          },
+          "usedCredential": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "checkTime",
+          "updateType",
+          "currentVersion",
+          "latestVersion",
+          "currentDigest",
+          "latestDigest",
+          "error",
+          "responseTimeMs",
+          "hasUpdate"
+        ]
+      },
+      "PaginationResponse": {
+        "type": "object",
+        "properties": {
+          "currentPage": {
+            "description": "Current page number (1-indexed)",
+            "type": "integer",
+            "format": "int64"
+          },
+          "grandTotalItems": {
+            "description": "Total number of items without filters",
+            "type": "integer",
+            "format": "int64"
+          },
+          "hasNextPage": {
+            "description": "Whether another page exists after this one",
+            "type": "boolean"
+          },
+          "itemsPerPage": {
+            "description": "Number of items per page",
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalItems": {
+            "description": "Total number of items in the current filtered set",
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "description": "Total number of pages",
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "totalPages",
+          "totalItems",
+          "currentPage",
+          "itemsPerPage",
+          "hasNextPage"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "description": "API Key authentication",
+        "in": "header",
+        "name": "X-API-Key",
+        "type": "apiKey"
+      },
+      "BearerAuth": {
+        "bearerFormat": "JWT",
+        "description": "JWT Bearer token authentication",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "security": [
+    {
+      "BearerAuth": []
+    },
+    {
+      "ApiKeyAuth": []
+    }
+  ]
+}

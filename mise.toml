@@ -1,0 +1,40 @@
+[tools]
+go = "1.27.5"
+node = "24"
+"npm:openapi-format" = "1.34.0"
+golangci-lint = "2"
+goreleaser = "2"
+terraform = "1.11.4"
+
+[tasks.generate]
+description = "Generate the Go client from internal/client/openapi.json"
+run = "go generate ./..."
+
+[tasks.docs]
+description = "Generate provider documentation with tfplugindocs"
+run = "go tool tfplugindocs generate --provider-name arcane"
+
+[tasks."docs:check"]
+description = "Validate provider documentation with tfplugindocs"
+run = "go tool tfplugindocs validate --provider-name arcane"
+
+[tasks.lint]
+description = "Run golangci-lint and go vet"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+golangci-lint run ./...
+go vet ./...
+'''
+
+[tasks.test]
+description = "Run unit tests with race detector"
+run = "go test -race -v ./..."
+
+[tasks.build]
+description = "Build the provider binary into dist/"
+run = "go build -o dist/terraform-provider-arcane ."
+
+[tasks.install-local]
+description = "Build and install the provider binary into ~/.local/bin for dev_overrides"
+run = "go build -o ~/.local/bin/terraform-provider-arcane ."

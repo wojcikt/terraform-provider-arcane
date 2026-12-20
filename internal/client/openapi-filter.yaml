@@ -1,0 +1,11 @@
+inverseOperationIds:
+  - health-check
+  - list-containers
+
+unusedComponents:
+  - schemas
+  - parameters
+  - responses
+  - requestBodies
+
+preserveEmptyObjects: true

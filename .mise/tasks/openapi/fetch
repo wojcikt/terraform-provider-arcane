@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Fetch the OpenAPI spec from local Arcane"
+set -euo pipefail
+
+temporary_spec="$(mktemp)"
+trap 'rm -f "$temporary_spec"' EXIT
+
+curl \
+  --fail \
+  --silent \
+  --show-error \
+  --location \
+  --max-time 60 \
+  --url http://127.0.0.1:3552/api/openapi.json \
+  --output "$temporary_spec"
+
+openapi-format "$temporary_spec" \
+  --output internal/client/openapi.json \
+  --filterFile internal/client/openapi-filter.yaml \
+  --overlayFile internal/client/openapi-overlay.yaml
