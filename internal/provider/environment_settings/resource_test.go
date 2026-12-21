@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
 	"strings"
@@ -60,9 +61,7 @@ func TestEnvironmentSettingsLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			patches = append(patches, body)
-			for k, v := range body {
-				remote[k] = v
-			}
+			maps.Copy(remote, body)
 		case http.MethodGet:
 		default:
 			t.Fatalf("unexpected method %s", req.Method)

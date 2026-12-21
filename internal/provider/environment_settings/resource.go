@@ -3,6 +3,7 @@ package environment_settings
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -203,7 +204,7 @@ func (r *environmentSettingsResource) get(ctx context.Context, id string) (*clie
 		return nil, err
 	}
 	if result.JSON200 == nil {
-		return nil, fmt.Errorf("Arcane did not return a settings snapshot")
+		return nil, errors.New("missing settings snapshot in Arcane response")
 	}
 	return result.JSON200, nil
 }
@@ -214,7 +215,7 @@ func (r *environmentSettingsResource) patch(ctx context.Context, id string, valu
 		return nil, err
 	}
 	if result.JSON200 == nil {
-		return nil, fmt.Errorf("Arcane did not return a settings snapshot")
+		return nil, errors.New("missing settings snapshot in Arcane response")
 	}
 	return result.JSON200, nil
 }
