@@ -16,6 +16,16 @@ mise trust
 mise install
 ```
 
+Install the Git pre-commit hooks with
+
+```bash
+mise exec -- prek install
+```
+
+The hooks scan staged changes for secrets with gitleaks and format Go files
+with gofmt. If formatting changes a file, stage it again before committing.
+Run the hooks manually with `mise exec -- prek run --all-files`.
+
 ## Common tasks
 
 ```bash
