@@ -169,7 +169,8 @@ resources:
         mode: computed
         description: "Whether Arcane has an inline SSH key stored."
         read: bool_ptr
-  s3_destination:
+  backup_s3_destination:
+    response_type: S3Destination
     description: "Manages an S3 backup destination in Arcane. Arcane tests the connection when creating or updating the destination. Write-only secrets require Terraform 1.11 or later.\n\nSupply `secret_access_key_wo` when changing connection settings. Change `secret_access_key_wo_version` to rotate the secret."
     operations:
       create: create-s3-destination

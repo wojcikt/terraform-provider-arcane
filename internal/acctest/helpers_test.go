@@ -130,7 +130,7 @@ func (s Settings) CheckDestroy(state *terraform.State) error {
 			continue
 		}
 		switch rs.Type {
-		case "arcane_s3_destination":
+		case "arcane_backup_s3_destination":
 			result, err := s.api.GetS3DestinationWithResponse(ctx, rs.Primary.ID)
 			if err != nil {
 				return err

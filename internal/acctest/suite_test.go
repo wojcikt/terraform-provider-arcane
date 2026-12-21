@@ -12,5 +12,5 @@ func TestAccProvider(t *testing.T) {
 	keys := startStack(t)
 	t.Run("credential", func(t *testing.T) { testGitCredentials(t, keys) })
 	t.Run("repository", func(t *testing.T) { testGitRepositories(t, keys) })
-	t.Run("s3_destination", testS3Destination)
+	t.Run("backup_s3_destination", testBackupS3Destination)
 }

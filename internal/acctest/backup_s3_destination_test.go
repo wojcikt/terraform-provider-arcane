@@ -11,19 +11,19 @@ import (
 	"github.com/wojcikt/terraform-provider-arcane/internal/client"
 )
 
-func testS3Destination(t *testing.T) {
+func testBackupS3Destination(t *testing.T) {
 	api, err := client.New(os.Getenv("ARCANE_ENDPOINT"), os.Getenv("ARCANE_API_KEY"), "acceptance")
 	if err != nil {
 		t.Fatal(err)
 	}
-	const address = "arcane_s3_destination.test"
+	const address = "arcane_backup_s3_destination.test"
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: ProviderFactories(),
 		TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_11_0)},
 		CheckDestroy:             (Settings{api: api}).CheckDestroy,
 		Steps: []resource.TestStep{
 			{
-				Config: s3DestinationConfig("garage:3900", "test", "backups", 1, true),
+				Config: backupS3DestinationConfig("garage:3900", "test", "backups", 1, true),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet(address, "id"),
 					resource.TestCheckResourceAttr(address, "bucket", "arcane-backups"),
@@ -32,7 +32,7 @@ func testS3Destination(t *testing.T) {
 				),
 			},
 			{
-				Config: s3DestinationConfig("garage:3900", "updated", "other", 1, false),
+				Config: backupS3DestinationConfig("garage:3900", "updated", "other", 1, false),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(address, "name", "updated"),
 					resource.TestCheckResourceAttr(address, "prefix", "other"),
@@ -40,7 +40,7 @@ func testS3Destination(t *testing.T) {
 				),
 			},
 			{
-				Config: s3DestinationConfig("http://garage:3900", "updated", "other", 2, true),
+				Config: backupS3DestinationConfig("http://garage:3900", "updated", "other", 2, true),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(address, "endpoint", "http://garage:3900"),
 					resource.TestCheckResourceAttr(address, "secret_access_key_wo_version", "2"),
@@ -55,7 +55,7 @@ func testS3Destination(t *testing.T) {
 	})
 }
 
-func s3DestinationConfig(endpoint, name, prefix string, version int, withSecret bool) string {
+func backupS3DestinationConfig(endpoint, name, prefix string, version int, withSecret bool) string {
 	secret := "null"
 	if withSecret {
 		secret = "var.s3_secret_access_key"
@@ -70,7 +70,7 @@ variable "s3_secret_access_key" {
   sensitive = true
   ephemeral = true
 }
-resource "arcane_s3_destination" "test" {
+resource "arcane_backup_s3_destination" "test" {
   name              = %q
   endpoint          = %q
   bucket            = var.s3_bucket

@@ -1,4 +1,4 @@
-package s3_destination
+package backup_s3_destination
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 	"github.com/wojcikt/terraform-provider-arcane/internal/provider/shared"
 )
 
-func prepareRequest(config, plan, state s3DestinationModel, creating bool, body *client.S3Destination) (bool, error) {
+func prepareRequest(config, plan, state backupS3DestinationModel, creating bool, body *client.S3Destination) (bool, error) {
 	connectionChanged := !plan.Endpoint.Equal(state.Endpoint) ||
 		!plan.Bucket.Equal(state.Bucket) || !plan.Region.Equal(state.Region) ||
 		!plan.AccessKeyID.Equal(state.AccessKeyID) || !plan.UseSsl.Equal(state.UseSsl) ||

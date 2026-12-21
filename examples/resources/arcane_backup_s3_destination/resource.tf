@@ -4,7 +4,7 @@ variable "s3_secret_access_key" {
   ephemeral = true
 }
 
-resource "arcane_s3_destination" "backups" {
+resource "arcane_backup_s3_destination" "backups" {
   name                         = "Production backups"
   bucket                       = "production-arcane-backups"
   region                       = "us-east-1"
