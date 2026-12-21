@@ -54,6 +54,7 @@ type attribute struct {
 	Go                                             string `yaml:"-"`
 	CreateNullable, UpdateNullable                 bool   `yaml:"-"`
 	Replace                                        bool
+	UseStateForUnknown                             bool `yaml:"use_state_for_unknown"`
 	Default                                        any
 }
 
@@ -78,7 +79,7 @@ type templateData struct {
 	Operations                                                                 operations
 	Attributes                                                                 []attribute
 	ID                                                                         attribute
-	StringDefault, BoolDefault, Int64Default, Replace                          bool
+	StringDefault, BoolDefault, Int64Default, StringPlanModifier               bool
 	CreateEnvelope, ReadEnvelope, UpdateEnvelope, DeleteQuery                  bool
 }
 
@@ -384,6 +385,9 @@ func baseData(name, response, description string, attrs []attribute) (templateDa
 		if attr.Replace && attr.Type != "string" {
 			return d, fmt.Errorf("%s: replace is supported for strings only", attr.Name)
 		}
+		if attr.UseStateForUnknown && (attr.Type != "string" || (attr.Mode != "computed" && attr.Mode != "optional_computed")) {
+			return d, fmt.Errorf("%s: use_state_for_unknown requires a computed string", attr.Name)
+		}
 		if attr.Name == "id" {
 			d.ID = *attr
 		}
@@ -409,7 +413,7 @@ func baseData(name, response, description string, attrs []attribute) (templateDa
 				d.Int64Default = true
 			}
 		}
-		d.Replace = d.Replace || attr.Replace
+		d.StringPlanModifier = d.StringPlanModifier || attr.Replace || attr.UseStateForUnknown
 	}
 	if d.ID.Read == "" || d.ID.Type != "string" || (d.ID.Read != "string" && d.ID.Read != "string_ptr") {
 		return d, fmt.Errorf("a string id with a read mapping is required")
@@ -547,6 +551,9 @@ func dataSourceData(name string, spec dataSourceSpec, api *apiSpec) (templateDat
 		return d, fmt.Errorf("expected %s response data, got %q", d.ResponseType, read.DataType)
 	}
 	for _, attr := range d.Attributes {
+		if attr.UseStateForUnknown {
+			return d, fmt.Errorf("%s: use_state_for_unknown is only supported for resources", attr.Name)
+		}
 		if attr.Name != "id" && attr.Mode != "computed" {
 			return d, fmt.Errorf("%s: data source attributes other than id must be computed", attr.Name)
 		}
@@ -575,8 +582,15 @@ func schemaAttribute(attr attribute, dataSource bool) string {
 	if attr.Default != nil && !dataSource {
 		fmt.Fprintf(&b, "Default: %sdefault.Static%s(%#v),", attr.Type, kind, attr.Default)
 	}
-	if attr.Replace {
-		b.WriteString("PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},")
+	if attr.Replace || attr.UseStateForUnknown {
+		b.WriteString("PlanModifiers: []planmodifier.String{")
+		if attr.Replace {
+			b.WriteString("stringplanmodifier.RequiresReplace(),")
+		}
+		if attr.UseStateForUnknown {
+			b.WriteString("stringplanmodifier.UseStateForUnknown(),")
+		}
+		b.WriteString("},")
 	}
 	b.WriteString("}")
 	return b.String()
