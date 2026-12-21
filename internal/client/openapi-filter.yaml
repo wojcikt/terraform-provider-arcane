@@ -18,6 +18,8 @@ inverseOperationIds:
   - get-s3-destination
   - update-s3-destination
   - delete-s3-destination
+  - get-environment-settings
+  - update-environment-settings
 
 unusedComponents:
   - schemas

@@ -116,8 +116,9 @@ the resource or data source Go name and can be set with `response_type`.
 Generated resources and data sources live under
 `internal/provider/<terraform-name>/`, such as `internal/provider/git_credential/`.
 A resource and data source with the same Terraform name share a package. Keep
-their handwritten hooks and unit tests in that package. Provider registration is generated in
-`internal/provider/registration_gen.go`. The generator uses `goimports` to
+their handwritten hooks and unit tests in that package. Generated resource
+registration lives in `internal/provider/registration_gen.go`. Handwritten
+resources are registered in `internal/provider/provider.go`. The generator uses `goimports` to
 remove unused imports and format generated files.
 
 Authentication and other API-specific behavior remain in handwritten hooks
@@ -141,6 +142,23 @@ can be stored in Terraform state.
 For generated data sources with `name_lookup`, the generator validates the
 listed API operation and calls the package's `findByName` hook. The hook
 handles exact matching and any pagination.
+
+## Environment settings
+
+`arcane_environment_settings` manages selected settings for an existing
+environment. Use `environment_id = "0"` for the local environment. The
+resource supports scheduled pruning, vulnerability scans, image polling,
+automatic updates, auto-healing, and scheduled image patching.
+
+Only explicitly configured attributes are managed. Removing an attribute or
+destroying the resource leaves its value in Arcane unchanged. Use one resource
+per environment to avoid conflicting ownership. Import uses the environment ID.
+
+Pruning can permanently delete resources. Review the prune modes and existing
+Arcane settings before enabling a schedule, especially volume pruning.
+Intervals use Arcane cron expressions. See the
+[resource documentation](docs/resources/environment_settings.md) for all
+attributes.
 
 ## Git acceptance tests
 

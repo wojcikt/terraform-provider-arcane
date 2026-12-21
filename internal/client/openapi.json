@@ -449,6 +449,122 @@
         ]
       }
     },
+    "/agents/{id}/settings": {
+      "get": {
+        "operationId": "get-environment-settings",
+        "summary": "Get environment settings",
+        "description": "Get the environment-scoped settings for an environment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Environment ID",
+            "required": true,
+            "schema": {
+              "description": "Environment ID",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsSnapshot"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      },
+      "patch": {
+        "operationId": "update-environment-settings",
+        "summary": "Update environment settings",
+        "description": "Update the environment-scoped settings for an environment. App-wide and authentication settings are rejected",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Environment ID",
+            "required": true,
+            "schema": {
+              "description": "Environment ID",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "Setting keys mapped to their new values",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsSnapshot"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
     "/backups/s3": {
       "get": {
         "operationId": "list-s3-destinations",
@@ -2086,6 +2202,24 @@
           "environment"
         ]
       },
+      "EnvironmentDataSettingsSnapshot": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Data reported by the environment",
+            "$ref": "#/components/schemas/SettingsSnapshot"
+          },
+          "environment": {
+            "description": "Environment the data came from",
+            "$ref": "#/components/schemas/EnvironmentRef"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "environment"
+        ]
+      },
       "EnvironmentFailure": {
         "type": "object",
         "properties": {
@@ -2972,6 +3106,151 @@
           "createdAt",
           "id",
           "secretConfigured"
+        ]
+      },
+      "SettingState": {
+        "type": "object",
+        "properties": {
+          "default": {
+            "type": "string"
+          },
+          "envName": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "lockReason": {
+            "type": "string",
+            "enum": [
+              "env",
+              "readOnly"
+            ]
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "manager",
+              "authentication",
+              "environment"
+            ]
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "default",
+              "db",
+              "env"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "value",
+          "type",
+          "default",
+          "source",
+          "scope",
+          "envName",
+          "locked",
+          "sensitive"
+        ]
+      },
+      "SettingsRuntime": {
+        "type": "object",
+        "properties": {
+          "agentMTLSManagerCAAvailable": {
+            "type": "boolean"
+          },
+          "backupVolumeName": {
+            "type": "string"
+          },
+          "depotConfigured": {
+            "type": "boolean"
+          },
+          "frontendLogsEnabled": {
+            "type": "boolean"
+          },
+          "frontendMetricsEnabled": {
+            "type": "boolean"
+          },
+          "frontendTracingEnabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "frontendTracingEnabled",
+          "frontendMetricsEnabled",
+          "frontendLogsEnabled"
+        ]
+      },
+      "SettingsSnapshot": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "http://localhost:/api/schemas/SettingsSnapshot.json"
+            ],
+            "readOnly": true
+          },
+          "environments": {
+            "description": "Per-environment settings behind a multi-environment response",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentDataSettingsSnapshot"
+            }
+          },
+          "failedEnvironments": {
+            "description": "Environments whose results are missing from a multi-environment response",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentFailure"
+            }
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/SettingsRuntime"
+          },
+          "settings": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SettingState"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "settings",
+          "runtime",
+          "readOnly"
         ]
       }
     },
