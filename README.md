@@ -87,8 +87,8 @@ mise run generate
 The first task exports, sorts, and filters the OpenAPI spec from the pinned image.
 It also removes the local server URL with `internal/client/openapi-overlay.yaml`.
 The second generates the Go client and Terraform bindings. Generated Go files
-are ignored. Run `mise run generate` after checkout and before building or
-testing. Generation uses the checked-in spec without Docker.
+are checked in. Commit the regenerated files with changes to the spec or
+bindings. Generation uses the checked-in spec without Docker.
 
 The checked-in spec keeps the operation IDs listed in
 `internal/client/openapi-filter.yaml` and removes unused components. When adding an
