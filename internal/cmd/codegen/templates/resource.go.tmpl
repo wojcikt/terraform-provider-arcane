@@ -97,8 +97,10 @@ func (r *{{.Variable}}Resource) Create(ctx context.Context, req resource.CreateR
         resp.Diagnostics.AddError("Create {{.Label}}", "Arcane did not return a successful response.")
         return
     }
-    plan.setRemote({{responseData .CreateEnvelope}})
-    resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+    {{range .Attributes}}{{if .PreserveKnown}}planned{{.Go}} := plan.{{.Go}}
+    {{end}}{{end}}plan.setRemote({{responseData .CreateEnvelope}})
+    {{range .Attributes}}{{if .PreserveKnown}}if !planned{{.Go}}.IsUnknown() { plan.{{.Go}} = planned{{.Go}} }
+    {{end}}{{end}}resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
 func (r *{{.Variable}}Resource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -190,8 +192,10 @@ func (r *{{.Variable}}Resource) Update(ctx context.Context, req resource.UpdateR
         resp.Diagnostics.AddError("Update {{.Label}}", "Arcane did not return a successful response.")
         return
     }
-    plan.setRemote({{responseData .UpdateEnvelope}})
-    resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+    {{range .Attributes}}{{if .PreserveKnown}}planned{{.Go}} := plan.{{.Go}}
+    {{end}}{{end}}plan.setRemote({{responseData .UpdateEnvelope}})
+    {{range .Attributes}}{{if .PreserveKnown}}if !planned{{.Go}}.IsUnknown() { plan.{{.Go}} = planned{{.Go}} }
+    {{end}}{{end}}resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
 func (r *{{.Variable}}Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

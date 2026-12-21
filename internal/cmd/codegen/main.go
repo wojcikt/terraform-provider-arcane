@@ -59,6 +59,7 @@ type attribute struct {
 	CreateNullable, UpdateNullable                 bool   `yaml:"-"`
 	Replace                                        bool
 	Sensitive                                      bool
+	PreserveKnown                                  bool `yaml:"preserve_known"`
 	UseStateForUnknown                             bool `yaml:"use_state_for_unknown"`
 	Default                                        any
 }
@@ -399,6 +400,9 @@ func baseData(name, response, description string, attrs []attribute) (templateDa
 		if attr.UseStateForUnknown && (attr.Type != "string" || (attr.Mode != "computed" && attr.Mode != "optional_computed")) {
 			return d, fmt.Errorf("%s: use_state_for_unknown requires a computed string", attr.Name)
 		}
+		if attr.PreserveKnown && (attr.Type != "string" || attr.Mode != "optional_computed" || !attr.Sensitive || attr.Read != "string_ptr" || attr.Send != "both") {
+			return d, fmt.Errorf("%s: preserve_known requires a sensitive optional/computed string with string_ptr read and both send", attr.Name)
+		}
 		if attr.Name == "id" {
 			d.ID = *attr
 		}
@@ -695,6 +699,9 @@ func schemaAttribute(attr attribute, dataSource bool) string {
 func readAssignment(attr attribute) string {
 	field := "remote." + attr.ReadField
 	target := "m." + attr.Go
+	if attr.PreserveKnown {
+		return fmt.Sprintf("if %s != nil { %s = types.StringValue(string(*%s)) } else if %s.IsNull() || %s.IsUnknown() { %s = types.StringValue(\"\") }", field, target, field, target, target, target)
+	}
 	switch attr.Read {
 	case "string":
 		return fmt.Sprintf("%s = types.StringValue(string(%s))", target, field)
