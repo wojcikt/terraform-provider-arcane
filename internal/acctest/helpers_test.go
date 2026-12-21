@@ -54,8 +54,8 @@ func Setup(t *testing.T, transport string, keys gitSSHKeys) Settings {
 		}
 	}
 	localURLs := map[string]string{
-		"http": "http://git:8080/terraform-acceptance.git",
-		"ssh":  "ssh://git@git:2222/srv/git/terraform-acceptance.git",
+		"http": "http://git:3000/arcane-test/terraform-acceptance.git",
+		"ssh":  "ssh://git@git:22/arcane-test/terraform-acceptance.git",
 	}
 	repositoryURL := localURLs[transport]
 	parsed, err := url.Parse(repositoryURL)

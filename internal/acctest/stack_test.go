@@ -5,10 +5,12 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"encoding/pem"
+	"io"
+	"net/http"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +18,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/modules/forgejo"
 	"github.com/testcontainers/testcontainers-go/modules/garage"
 	tcnetwork "github.com/testcontainers/testcontainers-go/network"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -38,7 +41,7 @@ func startStack(t *testing.T) gitSSHKeys {
 	t.Helper()
 	keys := generateGitSSHKeys(t)
 	net := startArcane(t)
-	startGitServer(t, net, keys.authorizedKey)
+	startForgejo(t, net, keys.authorizedKey)
 	startGarage(t, net)
 	return keys
 }
@@ -150,24 +153,60 @@ func startArcane(t *testing.T) *testcontainers.DockerNetwork {
 	return net
 }
 
-func startGitServer(t *testing.T, net *testcontainers.DockerNetwork, authorizedKey []byte) {
+func startForgejo(t *testing.T, net *testcontainers.DockerNetwork, authorizedKey []byte) {
 	t.Helper()
 	ctx := context.Background()
-	git, err := testcontainers.Run(ctx, "",
-		testcontainers.WithDockerfile(testcontainers.FromDockerfile{Context: filepath.Join("..", "..", "tests", "git-server")}),
+	git, err := forgejo.Run(ctx, "codeberg.org/forgejo/forgejo:17.0.4",
+		forgejo.WithAdminCredentials(localGitUsername, localGitPassword, "arcane-test@example.invalid"),
+		forgejo.WithConfig("server", "DOMAIN", "git"),
+		forgejo.WithConfig("server", "ROOT_URL", "http://git:3000/"),
+		forgejo.WithConfig("server", "SSH_DOMAIN", "git"),
 		tcnetwork.WithNetwork([]string{"git"}, net),
-		testcontainers.WithEnv(map[string]string{"GIT_USERNAME": localGitUsername, "GIT_PASSWORD": localGitPassword}),
-		testcontainers.WithFiles(testcontainers.ContainerFile{
-			Reader: bytes.NewReader(authorizedKey), ContainerFilePath: "/etc/ssh/authorized_keys/git", FileMode: 0o644,
+		testcontainers.WithHostConfigModifier(func(c *container.HostConfig) {
+			c.PortBindings = loopbackBindings("3000/tcp", "22/tcp")
 		}),
-		testcontainers.WithWaitStrategy(wait.ForAll(
-			wait.ForExec([]string{"wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"}),
-			wait.ForExec([]string{"nc", "-z", "-w", "2", "127.0.0.1", "2222"}),
-		)),
 	)
-	testcontainers.CleanupContainer(t, git)
+	if git != nil {
+		testcontainers.CleanupContainer(t, git)
+	}
 	if err != nil {
 		t.Fatal(err)
+	}
+	endpoint, err := git.ConnectionString(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forgejoPost(t, endpoint, "/api/v1/user/keys", map[string]any{
+		"title": "arcane-acceptance", "key": strings.TrimSpace(string(authorizedKey)),
+	})
+	forgejoPost(t, endpoint, "/api/v1/user/repos", map[string]any{
+		"name": "terraform-acceptance", "private": true, "auto_init": true, "default_branch": "main",
+	})
+}
+
+func forgejoPost(t *testing.T, endpoint, path string, body any) {
+	t.Helper()
+	data, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, endpoint+path, bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.SetBasicAuth(localGitUsername, localGitPassword)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusCreated {
+		message, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Fatalf("Forgejo POST %s returned HTTP %d: %s", path, resp.StatusCode, message)
 	}
 }
 
