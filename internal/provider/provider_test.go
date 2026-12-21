@@ -5,18 +5,11 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/provider"
-	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/wojcikt/terraform-provider-arcane/internal/client"
 )
-
-// testAccProtoV6ProviderFactories is used by future acceptance tests.
-var testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServer, error){ //nolint:unused // reserved for acceptance tests
-	"arcane": providerserver.NewProtocol6WithError(New("test")()),
-}
 
 func TestProviderMetadata(t *testing.T) {
 	t.Parallel()

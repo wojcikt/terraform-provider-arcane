@@ -1,0 +1,165 @@
+# Terraform behavior and API mappings for the Arcane provider.
+resources:
+  git_credential:
+    description: "Manages a Git credential shared by repositories on the same host. Requires Terraform 1.11 or later for write-only inputs.\n\nChange `secret_version` to rotate the secret or HTTP username. To change the host or authentication type of a credential in use, create a credential with a different name, relink its repositories, then remove the old credential."
+    operations:
+      create: createGitCredential
+      read: listGitCredentials
+      update: updateGitCredential
+      delete: deleteGitCredential
+      read_collection: true
+    request_hook: prepareRequest
+    attributes:
+      - name: id
+        type: string
+        mode: computed
+        description: "Arcane credential ID."
+        read: string
+      - name: name
+        type: string
+        mode: required
+        description: "Unique credential name."
+        read: string
+        send: both
+      - name: host
+        type: string
+        mode: required
+        description: "Exact Git host, optionally including a port, without a scheme or path. Changing it replaces the credential."
+        read: string
+        send: create
+        replace: true
+      - name: auth_type
+        type: string
+        mode: required
+        description: "Authentication type, either `http` or `ssh`. Changing it replaces the credential."
+        read: string
+        send: create
+        replace: true
+      - name: username
+        type: string
+        mode: write_only
+        description: "HTTP username. Write-only. Change `secret_version` to update it."
+      - name: token
+        type: string
+        mode: write_only
+        description: "HTTP token or password. Write-only. Required when creating or rotating HTTP credentials."
+      - name: ssh_key
+        type: string
+        mode: write_only
+        description: "SSH private key. Write-only. Required when creating or rotating SSH credentials."
+      - name: ssh_key_passphrase
+        type: string
+        mode: write_only
+        description: "Optional SSH private key passphrase. Write-only. Change `secret_version` to update it."
+      - name: secret_version
+        type: int64
+        mode: optional_computed
+        description: "Version of the write-only inputs. Change this value to rotate the credential."
+        default: 1
+  git_repository:
+    description: "Manages an Arcane Git repository registration. Use a saved credential or supply inline authentication. Write-only inputs require Terraform 1.11 or later.\n\nChange `secret_version` to rotate an inline token or key. Use a saved credential for SSH keys that require a passphrase."
+    operations:
+      create: createGitRepository
+      read: getGitRepository
+      update: updateGitRepository
+      delete: deleteGitRepository
+    request_hook: prepareRequest
+    attributes:
+      - name: id
+        type: string
+        mode: computed
+        description: "Arcane repository ID."
+        read: string_ptr
+      - name: name
+        type: string
+        mode: required
+        description: "Repository display name."
+        read: string_ptr
+        send: both
+      - name: url
+        type: string
+        mode: required
+        description: "Git repository URL. Do not include passwords or tokens in the URL."
+        read: string_ptr
+        send: both
+      - name: description
+        type: string
+        mode: optional
+        description: "Repository description."
+        read: nullable_string
+        send: both
+      - name: git_provider
+        type: string
+        mode: optional_computed
+        description: "Forge for web links. Accepts `github`, `gitlab`, `gitea`, or `bitbucket`. An empty value detects the forge from the URL."
+        api: provider
+        read: string_ptr
+        send: both
+        default: ""
+      - name: enabled
+        type: bool
+        mode: optional_computed
+        description: "Whether the repository is enabled."
+        read: bool_ptr
+        send: both
+        default: true
+      - name: credential_id
+        type: string
+        mode: optional
+        description: "ID of a saved Git credential. Its host and protocol must match the repository URL."
+        read: nullable_id
+      - name: auth_type
+        type: string
+        mode: optional_computed
+        description: "Authentication type, `none`, `http`, or `ssh`. Defaults to `none` for public repositories and is inferred from a saved credential when omitted."
+        read: string_ptr
+      - name: username
+        type: string
+        mode: optional_computed
+        description: "Username for inline HTTP authentication."
+        read: string_ptr
+        default: ""
+      - name: token
+        type: string
+        mode: write_only
+        description: "Inline HTTP token or password. Write-only. Change `secret_version` to rotate it."
+      - name: ssh_key
+        type: string
+        mode: write_only
+        description: "Inline SSH private key. Write-only. Use a saved credential for a passphrase-protected key. Change `secret_version` to rotate it."
+      - name: ssh_host_key_verification
+        type: string
+        mode: optional_computed
+        description: "SSH host key verification mode, `strict`, `accept_new`, or `skip`. Saved SSH credentials require verification."
+        read: string_ptr
+        send: both
+        default: "accept_new"
+      - name: commit_author_name
+        type: string
+        mode: optional_computed
+        description: "Author name for commits pushed by Arcane. An empty value uses Arcane's default."
+        read: string_ptr
+        send: both
+        default: ""
+      - name: commit_author_email
+        type: string
+        mode: optional_computed
+        description: "Author email for commits pushed by Arcane. An empty value uses Arcane's default."
+        read: string_ptr
+        send: both
+        default: ""
+      - name: secret_version
+        type: int64
+        mode: optional_computed
+        description: "Version of inline write-only inputs. Change this value to rotate an inline token or key."
+        default: 1
+      - name: has_token
+        type: bool
+        mode: computed
+        description: "Whether Arcane has an inline token stored."
+        read: bool_ptr
+      - name: has_ssh_key
+        type: bool
+        mode: computed
+        description: "Whether Arcane has an inline SSH key stored."
+        read: bool_ptr

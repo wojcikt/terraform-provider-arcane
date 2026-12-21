@@ -1,3 +1,6 @@
+[env]
+ARCANE_IMAGE = "ghcr.io/getarcaneapp/manager:v3.4.2"
+
 [tools]
 go = "1.27.5"
 node = "24"
@@ -7,7 +10,7 @@ goreleaser = "2"
 terraform = "1.11.4"
 
 [tasks.generate]
-description = "Generate the Go client from internal/client/openapi.json"
+description = "Generate the Go client and Terraform bindings from the checked-in spec"
 run = "go generate ./..."
 
 [tasks.docs]
@@ -30,6 +33,11 @@ go vet ./...
 [tasks.test]
 description = "Run unit tests with race detector"
 run = "go test -race -v ./..."
+
+[tasks."test:acc"]
+description = "Run acceptance tests with Testcontainers"
+depends = ["generate"]
+run = "TF_ACC=1 go test -v -count=1 ./internal/acctest -timeout 20m"
 
 [tasks.build]
 description = "Build the provider binary into dist/"

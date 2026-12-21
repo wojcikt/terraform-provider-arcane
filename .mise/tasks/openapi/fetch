@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-#MISE description="Fetch the OpenAPI spec from local Arcane"
+#MISE description="Export the OpenAPI spec from the pinned Arcane image"
 set -euo pipefail
 
-temporary_spec="$(mktemp)"
-trap 'rm -f "$temporary_spec"' EXIT
+temporary_directory="$(mktemp -d)"
+temporary_spec="$temporary_directory/openapi.json"
+trap 'rm -rf "$temporary_directory"' EXIT
 
-curl \
-  --fail \
-  --silent \
-  --show-error \
-  --location \
-  --max-time 60 \
-  --url http://127.0.0.1:3552/api/openapi.json \
-  --output "$temporary_spec"
+# Arcane's openapi command writes its output to stderr by default.
+if ! docker run --rm --quiet --network none --read-only \
+  --entrypoint ./arcane "${ARCANE_IMAGE:?Set ARCANE_IMAGE through mise}" \
+  openapi --format json 2> "$temporary_spec"; then
+  cat "$temporary_spec" >&2
+  exit 1
+fi
 
 openapi-format "$temporary_spec" \
   --output internal/client/openapi.json \

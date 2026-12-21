@@ -1,6 +1,14 @@
 inverseOperationIds:
   - health-check
   - list-containers
+  - listGitCredentials
+  - createGitCredential
+  - updateGitCredential
+  - deleteGitCredential
+  - createGitRepository
+  - getGitRepository
+  - updateGitRepository
+  - deleteGitRepository
 
 unusedComponents:
   - schemas

@@ -1,0 +1,43 @@
+package shared
+
+import (
+	"fmt"
+	"net/http"
+
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/oapi-codegen/nullable"
+
+	"github.com/wojcikt/terraform-provider-arcane/internal/client"
+)
+
+func ConfigureAPIClient(req resource.ConfigureRequest, resp *resource.ConfigureResponse) *client.ClientWithResponses {
+	if req.ProviderData == nil {
+		return nil
+	}
+	apiClient, ok := req.ProviderData.(*client.ClientWithResponses)
+	if !ok {
+		resp.Diagnostics.AddError("Unexpected Provider Data", fmt.Sprintf("Expected an Arcane API client, got %T.", req.ProviderData))
+	}
+	return apiClient
+}
+
+// SetString assigns a string to an optional generated string or string enum.
+func SetString[T ~string](field **T, value string) {
+	converted := T(value)
+	*field = &converted
+}
+
+func SetNullableString[T ~string](field *nullable.Nullable[T], value string) {
+	field.Set(T(value))
+}
+
+func CheckAPIResponse(operation string, response interface{ StatusCode() int }, err error) error {
+	if err != nil {
+		return fmt.Errorf("%s: %w", operation, err)
+	}
+	status := response.StatusCode()
+	if status < http.StatusOK || status >= http.StatusMultipleChoices {
+		return fmt.Errorf("%s: Arcane returned HTTP %d (%s)", operation, status, http.StatusText(status))
+	}
+	return nil
+}

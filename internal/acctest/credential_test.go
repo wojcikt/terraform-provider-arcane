@@ -1,0 +1,50 @@
+package acctest
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/tfversion"
+)
+
+func testGitCredentials(t *testing.T, keys gitSSHKeys) {
+	for _, transport := range Transports() {
+		t.Run(transport, func(t *testing.T) {
+			testGitCredential(t, transport, keys)
+		})
+	}
+}
+
+func testGitCredential(t *testing.T, transport string, keys gitSSHKeys) {
+	settings := Setup(t, transport, keys)
+	const address = "arcane_git_credential.test"
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: ProviderFactories(),
+		TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_11_0)},
+		CheckDestroy:             settings.CheckDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: CredentialConfig(settings.Name, 1),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet(address, "id"),
+					resource.TestCheckResourceAttr(address, "host", settings.Host),
+					resource.TestCheckResourceAttr(address, "auth_type", settings.AuthType),
+					resource.TestCheckNoResourceAttr(address, "token"),
+					resource.TestCheckNoResourceAttr(address, "ssh_key"),
+					resource.TestCheckNoResourceAttr(address, "ssh_key_passphrase"),
+				),
+			},
+			{
+				Config: CredentialConfig(settings.Name+"-updated", 2),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(address, "name", settings.Name+"-updated"),
+					resource.TestCheckResourceAttr(address, "secret_version", "2"),
+				),
+			},
+			{
+				ResourceName: address, ImportState: true, ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{"secret_version"},
+			},
+		},
+	})
+}

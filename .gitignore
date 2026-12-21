@@ -24,3 +24,7 @@ go.work.sum
 
 # env file
 .env
+
+# Generated Go code (run `go generate ./...` to recreate)
+*.gen.go
+*_gen.go

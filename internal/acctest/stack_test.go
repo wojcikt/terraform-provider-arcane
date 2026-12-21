@@ -1,0 +1,156 @@
+package acctest
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/pem"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
+	"github.com/testcontainers/testcontainers-go"
+	tcnetwork "github.com/testcontainers/testcontainers-go/network"
+	"github.com/testcontainers/testcontainers-go/wait"
+	"golang.org/x/crypto/ssh"
+)
+
+const (
+	localGitUsername   = "arcane-test"
+	localGitPassword   = "arcane-test-password"
+	localSSHPassphrase = "arcane-test-passphrase"
+)
+
+type gitSSHKeys struct {
+	privateKey    string
+	encryptedKey  string
+	authorizedKey []byte
+}
+
+func startStack(t *testing.T) gitSSHKeys {
+	t.Helper()
+	keys := generateGitSSHKeys(t)
+	net := startArcane(t)
+	startGitServer(t, net, keys.authorizedKey)
+	return keys
+}
+
+func generateGitSSHKeys(t *testing.T) gitSSHKeys {
+	t.Helper()
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publicKey, err := ssh.NewPublicKey(public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := ssh.MarshalPrivateKey(private, "arcane acceptance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encrypted, err := ssh.MarshalPrivateKeyWithPassphrase(private, "arcane acceptance", []byte(localSSHPassphrase))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gitSSHKeys{
+		privateKey:    string(pem.EncodeToMemory(plain)),
+		encryptedKey:  string(pem.EncodeToMemory(encrypted)),
+		authorizedKey: ssh.MarshalAuthorizedKey(publicKey),
+	}
+}
+
+func startArcane(t *testing.T) *testcontainers.DockerNetwork {
+	t.Helper()
+	image := os.Getenv("ARCANE_IMAGE")
+	if image == "" {
+		t.Fatal("set ARCANE_IMAGE or run mise run test:acc")
+	}
+	ctx := context.Background()
+	net, err := tcnetwork.New(ctx)
+	testcontainers.CleanupNetwork(t, net)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	socketVolume := "arcane-acc-" + strings.ToLower(rand.Text())
+	socketMount := testcontainers.VolumeMount(socketVolume, "/run/arcane-dind")
+
+	dind, err := testcontainers.Run(ctx, "docker:29.10.2-dind",
+		tcnetwork.WithNetwork(nil, net),
+		testcontainers.WithEnv(map[string]string{"DOCKER_TLS_CERTDIR": ""}),
+		testcontainers.WithCmd("dockerd", "--host=unix:///run/arcane-dind/docker.sock"),
+		testcontainers.WithMounts(socketMount),
+		testcontainers.WithHostConfigModifier(func(c *container.HostConfig) {
+			c.Privileged = true
+			c.PortBindings = loopbackBindings("2375/tcp", "2376/tcp")
+		}),
+		testcontainers.WithWaitStrategy(wait.ForExec([]string{"docker", "-H", "unix:///run/arcane-dind/docker.sock", "info"}).WithPollInterval(time.Second).WithStartupTimeout(3*time.Minute)),
+	)
+	testcontainers.CleanupContainer(t, dind, testcontainers.RemoveVolumes(socketVolume))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const apiKey = "arc_test_local_git_0123456789abcdef0123456789abcdef"
+	socketMount.ReadOnly = true
+	arcane, err := testcontainers.Run(ctx, image,
+		tcnetwork.WithNetwork(nil, net),
+		testcontainers.WithMounts(socketMount),
+		testcontainers.WithEnv(map[string]string{
+			"ARCANE_APP_URL": "http://127.0.0.1:3552", "ARCANE_ENVIRONMENT": "development",
+			"ARCANE_ADMIN_STATIC_API_KEY": apiKey, "DOCKER_HOST": "unix:///run/arcane-dind/docker.sock",
+		}),
+		testcontainers.WithExposedPorts("3552/tcp"),
+		testcontainers.WithHostConfigModifier(func(c *container.HostConfig) {
+			c.PortBindings = loopbackBindings("3552/tcp")
+		}),
+		testcontainers.WithWaitStrategy(wait.ForExec([]string{"./arcane", "health", "--timeout", "2s"}).WithPollInterval(time.Second).WithStartupTimeout(2*time.Minute)),
+	)
+	testcontainers.CleanupContainer(t, arcane)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := arcane.PortEndpoint(ctx, "3552/tcp", "http")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ARCANE_ENDPOINT", endpoint+"/api")
+	t.Setenv("ARCANE_API_KEY", apiKey)
+	return net
+}
+
+func startGitServer(t *testing.T, net *testcontainers.DockerNetwork, authorizedKey []byte) {
+	t.Helper()
+	ctx := context.Background()
+	git, err := testcontainers.Run(ctx, "",
+		testcontainers.WithDockerfile(testcontainers.FromDockerfile{Context: filepath.Join("..", "..", "tests", "git-server")}),
+		tcnetwork.WithNetwork([]string{"git"}, net),
+		testcontainers.WithEnv(map[string]string{"GIT_USERNAME": localGitUsername, "GIT_PASSWORD": localGitPassword}),
+		testcontainers.WithFiles(testcontainers.ContainerFile{
+			Reader: bytes.NewReader(authorizedKey), ContainerFilePath: "/etc/ssh/authorized_keys/git", FileMode: 0o644,
+		}),
+		testcontainers.WithWaitStrategy(wait.ForAll(
+			wait.ForExec([]string{"wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"}),
+			wait.ForExec([]string{"nc", "-z", "-w", "2", "127.0.0.1", "2222"}),
+		)),
+	)
+	testcontainers.CleanupContainer(t, git)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func loopbackBindings(ports ...string) network.PortMap {
+	bindings := make(network.PortMap, len(ports))
+	for _, port := range ports {
+		bindings[network.MustParsePort(port)] = []network.PortBinding{{HostIP: netip.MustParseAddr("127.0.0.1")}}
+	}
+	return bindings
+}

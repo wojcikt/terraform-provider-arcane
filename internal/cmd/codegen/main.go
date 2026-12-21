@@ -1,0 +1,634 @@
+// Command codegen generates Terraform Framework bindings from provider.yaml.
+package main
+
+import (
+	"bytes"
+	"embed"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"go/format"
+	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"text/template"
+
+	"gopkg.in/yaml.v3"
+)
+
+//go:embed templates/*.tmpl
+var templates embed.FS
+
+type specification struct {
+	Resources   map[string]resourceSpec   `yaml:"resources"`
+	DataSources map[string]dataSourceSpec `yaml:"data_sources"`
+}
+
+type resourceSpec struct {
+	ResponseType string `yaml:"response_type"`
+	Description  string
+	Operations   operations
+	RequestHook  string `yaml:"request_hook"`
+	Attributes   []attribute
+}
+
+type operations struct {
+	Create, Read, Update, Delete string
+	ReadCollection               bool `yaml:"read_collection"`
+}
+
+type dataSourceSpec struct {
+	ResponseType string `yaml:"response_type"`
+	Description  string
+	Read         string
+	Attributes   []attribute
+}
+
+type attribute struct {
+	Name, Type, Mode, Description, API, Send, Read string
+	ReadField                                      string `yaml:"read_field"`
+	Go                                             string `yaml:"-"`
+	CreateNullable, UpdateNullable                 bool   `yaml:"-"`
+	Replace                                        bool
+	Default                                        any
+}
+
+type operation struct {
+	Method   string
+	Body     map[string]any
+	Data     map[string]any
+	DataType string
+}
+
+type apiSpec struct {
+	Paths      map[string]map[string]map[string]any `json:"paths"`
+	Components struct {
+		Schemas map[string]map[string]any `json:"schemas"`
+	} `json:"components"`
+}
+
+type templateData struct {
+	Name, Go, Package, Variable, Label, ResponseType, Description, RequestHook string
+	Operations                                                                 operations
+	Attributes                                                                 []attribute
+	ID                                                                         attribute
+	StringDefault, BoolDefault, Int64Default, Replace                          bool
+}
+
+type registrationEntry struct {
+	Package, Go string
+}
+
+func main() {
+	config := flag.String("config", "internal/cmd/codegen/provider.yaml", "YAML provider mappings")
+	spec := flag.String("spec", "internal/client/openapi.json", "OpenAPI document")
+	output := flag.String("out", "internal/provider", "generated Go directory")
+	check := flag.Bool("check", false, "check generated files without writing")
+	flag.Parse()
+	if err := generate(*config, *spec, *output, *check); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func generate(configPath, specPath, output string, check bool) error {
+	config, err := os.ReadFile(configPath)
+	if err != nil {
+		return err
+	}
+	var spec specification
+	decoder := yaml.NewDecoder(bytes.NewReader(config))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&spec); err != nil {
+		return fmt.Errorf("read %s: %w", configPath, err)
+	}
+	api, err := readAPI(specPath)
+	if err != nil {
+		return err
+	}
+	files := make(map[string][]byte)
+	var resources, dataSources []registrationEntry
+	packages := make(map[string]string)
+	addPackage := func(data templateData) error {
+		if previous, ok := packages[data.Package]; ok && previous != data.Name {
+			return fmt.Errorf("%s and %s use the same Go package %s", previous, data.Name, data.Package)
+		}
+		packages[data.Package] = data.Name
+		return nil
+	}
+	for _, name := range sortedKeys(spec.Resources) {
+		resource := spec.Resources[name]
+		data, err := resourceData(name, resource, api)
+		if err != nil {
+			return fmt.Errorf("resource %s: %w", name, err)
+		}
+		if err := addPackage(data); err != nil {
+			return err
+		}
+		content, err := render("resource.go.tmpl", data)
+		if err != nil {
+			return fmt.Errorf("resource %s: %w", name, err)
+		}
+		files[filepath.Join(data.Package, "resource_gen.go")] = content
+		resources = append(resources, registrationEntry{data.Package, data.Go})
+	}
+	for _, name := range sortedKeys(spec.DataSources) {
+		source := spec.DataSources[name]
+		data, err := dataSourceData(name, source, api)
+		if err != nil {
+			return fmt.Errorf("data source %s: %w", name, err)
+		}
+		if err := addPackage(data); err != nil {
+			return err
+		}
+		content, err := render("data_source.go.tmpl", data)
+		if err != nil {
+			return fmt.Errorf("data source %s: %w", name, err)
+		}
+		files[filepath.Join(data.Package, "data_source_gen.go")] = content
+		dataSources = append(dataSources, registrationEntry{data.Package, data.Go})
+	}
+	content, err := render("registration.go.tmpl", struct {
+		Packages               []string
+		Resources, DataSources []registrationEntry
+	}{sortedKeys(packages), resources, dataSources})
+	if err != nil {
+		return err
+	}
+	files["registration_gen.go"] = content
+	for _, name := range sortedKeys(files) {
+		path := filepath.Join(output, name)
+		if check {
+			current, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(current, files[name]) {
+				return fmt.Errorf("%s is missing or stale, run go generate ./... to regenerate", path)
+			}
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, files[name], 0644); err != nil {
+			return err
+		}
+	}
+	return filepath.WalkDir(output, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		name := entry.Name()
+		owned := name == "resource_gen.go" || name == "data_source_gen.go" ||
+			strings.HasSuffix(name, "_resource_gen.go") || strings.HasSuffix(name, "_data_source_gen.go")
+		relative, err := filepath.Rel(output, path)
+		if err != nil {
+			return err
+		}
+		if !owned || files[relative] != nil {
+			return nil
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if !bytes.HasPrefix(content, []byte("// Code generated by internal/cmd/codegen. DO NOT EDIT.")) &&
+			!bytes.HasPrefix(content, []byte("// Code generated by cmd/codegen. DO NOT EDIT.")) &&
+			!bytes.HasPrefix(content, []byte("// Code generated by internal/codegen. DO NOT EDIT.")) {
+			return nil
+		}
+		if check {
+			return fmt.Errorf("%s is obsolete, run go generate ./... to regenerate", path)
+		}
+		return os.Remove(path)
+	})
+}
+
+func sortedKeys[V any](values map[string]V) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func readAPI(path string) (*apiSpec, error) {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var spec apiSpec
+	if err := json.Unmarshal(content, &spec); err != nil {
+		return nil, err
+	}
+	return &spec, nil
+}
+
+func object(value any) map[string]any {
+	result, _ := value.(map[string]any)
+	return result
+}
+
+func (a *apiSpec) resolve(schema map[string]any) map[string]any {
+	ref, _ := schema["$ref"].(string)
+	if name, ok := strings.CutPrefix(ref, "#/components/schemas/"); ok {
+		return a.Components.Schemas[name]
+	}
+	return schema
+}
+
+func (a *apiSpec) operation(id string, methods ...string) (operation, error) {
+	for _, path := range sortedKeys(a.Paths) {
+		for _, method := range sortedKeys(a.Paths[path]) {
+			raw := a.Paths[path][method]
+			if raw["operationId"] != id {
+				continue
+			}
+			valid := false
+			for _, allowed := range methods {
+				valid = valid || method == allowed
+			}
+			if !valid {
+				return operation{}, fmt.Errorf("operation %s uses unexpected method %s", id, method)
+			}
+			body := object(object(object(raw["requestBody"])["content"])["application/json"])
+			response := object(object(object(raw["responses"])["200"])["content"])
+			envelope := a.resolve(object(object(response["application/json"])["schema"]))
+			data := object(object(envelope["properties"])["data"])
+			dataType, _ := data["$ref"].(string)
+			if dataType == "" {
+				dataType, _ = object(data["items"])["$ref"].(string)
+			}
+			return operation{Method: method, Body: a.resolve(object(body["schema"])), Data: a.resolve(data), DataType: strings.TrimPrefix(dataType, "#/components/schemas/")}, nil
+		}
+	}
+	return operation{}, fmt.Errorf("unknown operation %q", id)
+}
+
+func identifier(value string) bool {
+	return token.IsIdentifier(value) && !token.Lookup(value).IsKeyword()
+}
+
+func upperFirst(value string) string {
+	if value == "" {
+		return ""
+	}
+	return strings.ToUpper(value[:1]) + value[1:]
+}
+
+func goName(name string) string {
+	initialisms := map[string]string{
+		"api": "API", "http": "HTTP", "https": "HTTPS", "id": "ID",
+		"ip": "IP", "json": "JSON", "ssh": "SSH", "tls": "TLS",
+		"ui": "UI", "uri": "URI", "url": "URL", "uuid": "UUID", "xml": "XML",
+	}
+	parts := strings.Split(name, "_")
+	for i, part := range parts {
+		if initialism, ok := initialisms[part]; ok {
+			parts[i] = initialism
+		} else {
+			parts[i] = upperFirst(part)
+		}
+	}
+	return strings.Join(parts, "")
+}
+
+func apiName(name string) string {
+	parts := strings.Split(name, "_")
+	for i := 1; i < len(parts); i++ {
+		parts[i] = upperFirst(parts[i])
+	}
+	return strings.Join(parts, "")
+}
+
+func baseData(name, response, description string, attrs []attribute) (templateData, error) {
+	goType := goName(name)
+	if response == "" {
+		response = goType
+	}
+	d := templateData{
+		Name: name, Go: goType, Package: name,
+		ResponseType: response, Description: description,
+		Attributes: append([]attribute(nil), attrs...),
+	}
+	if !identifier(name) || !identifier(goType) || !identifier(response) ||
+		!identifier(d.Package) || d.Package != strings.ToLower(d.Package) {
+		return d, fmt.Errorf("invalid name or response type")
+	}
+	if d.Package == "shared" || d.Package == "internal" {
+		return d, fmt.Errorf("package name %q is reserved", d.Package)
+	}
+	d.Variable = strings.ToLower(goType[:1]) + goType[1:]
+	parts := strings.Split(name, "_")
+	for i, part := range parts {
+		if part != "" {
+			parts[i] = strings.ToUpper(part[:1]) + part[1:]
+		}
+	}
+	d.Label = strings.Join(parts, " ")
+	seen := make(map[string]bool)
+	goFields := make(map[string]bool)
+	for i := range d.Attributes {
+		attr := &d.Attributes[i]
+		attr.Go = goName(attr.Name)
+		if attr.API == "" && (attr.Read != "" || attr.Send != "" || attr.Mode == "write_only") {
+			attr.API = apiName(attr.Name)
+		}
+		if attr.Read != "" && attr.ReadField == "" {
+			attr.ReadField = upperFirst(attr.API)
+		}
+		if !identifier(attr.Name) || !identifier(attr.Go) || seen[attr.Name] || goFields[attr.Go] {
+			return d, fmt.Errorf("invalid or duplicate attribute %q", attr.Name)
+		}
+		seen[attr.Name] = true
+		goFields[attr.Go] = true
+		switch attr.Type {
+		case "string", "bool", "int64":
+		default:
+			return d, fmt.Errorf("%s: unsupported type %q", attr.Name, attr.Type)
+		}
+		switch attr.Mode {
+		case "required", "optional", "computed", "optional_computed":
+		case "write_only":
+			if attr.Type != "string" || attr.Read != "" {
+				return d, fmt.Errorf("%s: write-only attributes must be strings without a read mapping", attr.Name)
+			}
+		default:
+			return d, fmt.Errorf("%s: invalid mode %q", attr.Name, attr.Mode)
+		}
+		if attr.Read != "" && (!identifier(attr.ReadField) || !validReadKind(attr.Type, attr.Read)) {
+			return d, fmt.Errorf("%s: invalid read mapping", attr.Name)
+		}
+		if attr.Read == "" && attr.ReadField != "" {
+			return d, fmt.Errorf("%s: read_field requires a read mapping", attr.Name)
+		}
+		if attr.Replace && attr.Type != "string" {
+			return d, fmt.Errorf("%s: replace is supported for strings only", attr.Name)
+		}
+		if attr.Name == "id" {
+			d.ID = *attr
+		}
+		if attr.Default != nil {
+			if attr.Mode != "optional_computed" {
+				return d, fmt.Errorf("%s: defaults require optional_computed", attr.Name)
+			}
+			switch attr.Type {
+			case "string":
+				_, d.StringDefault = attr.Default.(string)
+				if !d.StringDefault {
+					return d, fmt.Errorf("%s: expected string default", attr.Name)
+				}
+			case "bool":
+				if _, ok := attr.Default.(bool); !ok {
+					return d, fmt.Errorf("%s: expected bool default", attr.Name)
+				}
+				d.BoolDefault = true
+			case "int64":
+				if _, ok := attr.Default.(int); !ok {
+					return d, fmt.Errorf("%s: expected integer default", attr.Name)
+				}
+				d.Int64Default = true
+			}
+		}
+		d.Replace = d.Replace || attr.Replace
+	}
+	if d.ID.Read == "" || d.ID.Type != "string" || (d.ID.Read != "string" && d.ID.Read != "string_ptr") {
+		return d, fmt.Errorf("a string id with a read mapping is required")
+	}
+	return d, nil
+}
+
+func validReadKind(typ, kind string) bool {
+	switch kind {
+	case "string", "string_ptr", "nullable_string", "nullable_id":
+		return typ == "string"
+	case "bool", "bool_ptr":
+		return typ == "bool"
+	case "int64", "int64_ptr":
+		return typ == "int64"
+	}
+	return false
+}
+
+func validateMappings(d templateData, operations []operation, read operation) error {
+	for index := range d.Attributes {
+		attr := d.Attributes[index]
+		if attr.Read != "" && attr.API == "" {
+			return fmt.Errorf("%s: read mapping requires an API field", attr.Name)
+		}
+		if attr.Read != "" && object(read.Data["properties"])[attr.API] == nil {
+			return fmt.Errorf("%s: read response has no field %q", attr.Name, attr.API)
+		}
+		if attr.Send != "" && (attr.API == "" || attr.Mode == "computed" || attr.Mode == "write_only") {
+			return fmt.Errorf("%s: send requires an API field and a writable attribute", attr.Name)
+		}
+		for i, op := range operations {
+			if attr.Send != "" {
+				property := object(object(op.Body["properties"])[attr.API])
+				nullable := isNullable(property)
+				switch i {
+				case 0:
+					d.Attributes[index].CreateNullable = nullable
+				case 1:
+					d.Attributes[index].UpdateNullable = nullable
+				}
+			}
+			if attr.Read != "" {
+				properties := object(op.Data["properties"])
+				if properties != nil && properties[attr.API] == nil {
+					return fmt.Errorf("%s: response has no field %q", attr.Name, attr.API)
+				}
+			}
+			if (attr.Send == "both" || attr.Send == "create" && i == 0 || attr.Send == "update" && i == 1) &&
+				object(op.Body["properties"])[attr.API] == nil {
+				return fmt.Errorf("%s: request has no field %q", attr.Name, attr.API)
+			}
+		}
+		if attr.Send != "" && attr.Send != "both" && attr.Send != "create" && attr.Send != "update" {
+			return fmt.Errorf("%s: invalid send policy %q", attr.Name, attr.Send)
+		}
+	}
+	return nil
+}
+
+func isNullable(property map[string]any) bool {
+	if nullable, _ := property["nullable"].(bool); nullable {
+		return true
+	}
+	if types, ok := property["type"].([]any); ok {
+		for _, typ := range types {
+			if typ == "null" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func resourceData(name string, spec resourceSpec, api *apiSpec) (templateData, error) {
+	d, err := baseData(name, spec.ResponseType, spec.Description, spec.Attributes)
+	if err != nil {
+		return d, err
+	}
+	if spec.RequestHook != "" && !identifier(spec.RequestHook) {
+		return d, fmt.Errorf("invalid request hook")
+	}
+	d.Operations, d.RequestHook = spec.Operations, spec.RequestHook
+	create, err := api.operation(spec.Operations.Create, "post")
+	if err != nil {
+		return d, err
+	}
+	update, err := api.operation(spec.Operations.Update, "patch", "put")
+	if err != nil {
+		return d, err
+	}
+	read, err := api.operation(spec.Operations.Read, "get")
+	if err != nil {
+		return d, err
+	}
+	if spec.Operations.ReadCollection {
+		read.Data = api.resolve(object(read.Data["items"]))
+	}
+	if _, err := api.operation(spec.Operations.Delete, "delete"); err != nil {
+		return d, err
+	}
+	for _, op := range []operation{create, update, read} {
+		if op.Data["properties"] == nil || op.DataType != d.ResponseType {
+			return d, fmt.Errorf("expected %s response data, got %q", d.ResponseType, op.DataType)
+		}
+	}
+	if err := validateMappings(d, []operation{create, update}, read); err != nil {
+		return d, err
+	}
+	for _, attr := range d.Attributes {
+		if attr.Mode == "write_only" {
+			if spec.RequestHook == "" || object(create.Body["properties"])[attr.API] == nil || object(update.Body["properties"])[attr.API] == nil {
+				return d, fmt.Errorf("%s: write-only attributes require a request hook and request fields", attr.Name)
+			}
+		}
+	}
+	return d, nil
+}
+
+func dataSourceData(name string, spec dataSourceSpec, api *apiSpec) (templateData, error) {
+	d, err := baseData(name, spec.ResponseType, spec.Description, spec.Attributes)
+	if err != nil {
+		return d, err
+	}
+	if d.ID.Mode != "required" {
+		return d, fmt.Errorf("data source id must be required")
+	}
+	read, err := api.operation(spec.Read, "get")
+	if err != nil {
+		return d, err
+	}
+	if read.Data["properties"] == nil || read.DataType != d.ResponseType {
+		return d, fmt.Errorf("expected %s response data, got %q", d.ResponseType, read.DataType)
+	}
+	for _, attr := range d.Attributes {
+		if attr.Name != "id" && attr.Mode != "computed" {
+			return d, fmt.Errorf("%s: data source attributes other than id must be computed", attr.Name)
+		}
+	}
+	d.Operations.Read = spec.Read
+	return d, validateMappings(d, nil, read)
+}
+
+func schemaAttribute(attr attribute, dataSource bool) string {
+	kind := map[string]string{"string": "String", "bool": "Bool", "int64": "Int64"}[attr.Type]
+	var b strings.Builder
+	fmt.Fprintf(&b, "schema.%sAttribute{MarkdownDescription: %s,", kind, strconv.Quote(attr.Description))
+	switch attr.Mode {
+	case "required":
+		b.WriteString("Required: true,")
+	case "optional":
+		b.WriteString("Optional: true,")
+	case "computed":
+		b.WriteString("Computed: true,")
+	case "optional_computed":
+		b.WriteString("Optional: true, Computed: true,")
+	case "write_only":
+		b.WriteString("Optional: true, Sensitive: true, WriteOnly: true,")
+	}
+	if attr.Default != nil && !dataSource {
+		fmt.Fprintf(&b, "Default: %sdefault.Static%s(%#v),", attr.Type, kind, attr.Default)
+	}
+	if attr.Replace {
+		b.WriteString("PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},")
+	}
+	b.WriteString("}")
+	return b.String()
+}
+
+func readAssignment(attr attribute) string {
+	field := "remote." + attr.ReadField
+	target := "m." + attr.Go
+	switch attr.Read {
+	case "string":
+		return fmt.Sprintf("%s = types.StringValue(string(%s))", target, field)
+	case "string_ptr":
+		return fmt.Sprintf("%s = types.StringValue(\"\"); if %s != nil { %s = types.StringValue(string(*%s)) }", target, field, target, field)
+	case "nullable_string":
+		return fmt.Sprintf("%s = types.StringNull(); if %s != nil { %s = types.StringValue(*%s) }", target, field, target, field)
+	case "nullable_id":
+		return fmt.Sprintf("%s = types.StringNull(); if value := %s.GetOrEmpty(); value != \"\" { %s = types.StringValue(value) }", target, field, target)
+	case "bool":
+		return fmt.Sprintf("%s = types.BoolValue(%s)", target, field)
+	case "bool_ptr":
+		return fmt.Sprintf("%s = types.BoolValue(%s != nil && *%s)", target, field, field)
+	case "int64":
+		return fmt.Sprintf("%s = types.Int64Value(%s)", target, field)
+	case "int64_ptr":
+		return fmt.Sprintf("%s = types.Int64Value(0); if %s != nil { %s = types.Int64Value(*%s) }", target, field, target, field)
+	}
+	return ""
+}
+
+func render(name string, data any) ([]byte, error) {
+	t, err := template.New(name).Funcs(template.FuncMap{
+		"quote":      strconv.Quote,
+		"lower":      strings.ToLower,
+		"method":     func(s string) string { return strings.ToUpper(s[:1]) + s[1:] },
+		"apiField":   func(a attribute) string { return upperFirst(a.API) },
+		"schemaAttr": schemaAttribute,
+		"readAssign": readAssignment,
+		"tfType":     func(s string) string { return strings.ToUpper(s[:1]) + s[1:] },
+		"value": func(a attribute) string {
+			return map[string]string{"string": "ValueString()", "bool": "ValueBool()", "int64": "ValueInt64()"}[a.Type]
+		},
+		"hasDefault":   func(a attribute) bool { return a.Default != nil },
+		"defaultValue": func(a attribute) string { return fmt.Sprintf("%#v", a.Default) },
+		"invalidID": func(a attribute, value string) string {
+			field := value + "." + a.ReadField
+			if a.Read == "string_ptr" {
+				return field + " == nil || *" + field + " == \"\""
+			}
+			return field + " == \"\""
+		},
+		"matchesID": func(a attribute, value, id string) string {
+			field := value + "." + a.ReadField
+			if a.Read == "string_ptr" {
+				return field + " != nil && *" + field + " == " + id
+			}
+			return field + " == " + id
+		},
+	}).ParseFS(templates, "templates/"+name)
+	if err != nil {
+		return nil, err
+	}
+	var result bytes.Buffer
+	if err := t.Execute(&result, data); err != nil {
+		return nil, err
+	}
+	formatted, err := format.Source(result.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("format %s: %w\n%s", name, err, result.String())
+	}
+	return formatted, nil
+}

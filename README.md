@@ -19,8 +19,8 @@ mise install
 ## Common tasks
 
 ```bash
-mise run generate       # Regenerate internal/client/client.gen.go from the checked-in spec
-mise run openapi:fetch  # Fetch the spec from running Arcane
+mise run generate       # Regenerate the Go client and Terraform bindings
+mise run openapi:fetch  # Export the spec from the pinned Arcane image
 mise run docs           # Generate docs/ with tfplugindocs
 mise run docs:check     # Validate docs/ with tfplugindocs
 mise run lint           # Run golangci-lint and go vet
@@ -65,56 +65,85 @@ mise run install-local  # Build into ~/.local/bin/terraform-provider-arcane
    }
    ```
 
-## Local Arcane
-
-Start the services from the repository root.
-
-```bash
-docker compose up -d --build --wait
-```
-
-Arcane is available at [http://127.0.0.1:3552](http://127.0.0.1:3552).
-The initial username is `arcane`. Retrieve the generated password with
-
-```bash
-docker compose cp arcane:/app/data/initial-admin-password - | tar -xO
-```
-
-Sign in, change the password if prompted, and create an API key in Arcane.
-Use `http://127.0.0.1:3552/api` as the provider endpoint and set
-`ARCANE_API_KEY` to the key. Keep credentials out of Git.
-
-Arcane connects to a dedicated Docker-in-Docker daemon over a shared Unix
-socket. Its containers, images, networks, and volumes live inside that
-daemon. Arcane has no mount of the host Docker socket.
-
-The DinD service runs in privileged mode. Use this setup on trusted
-development machines and runners. The named volumes retain Arcane and
-Docker data across restarts. Ports published by inner containers are
-available on the DinD container and need additional Compose port mappings
-to reach the host. This setup uses development mode and is intended for
-local use.
-
-Stop the services with `docker compose down`. The data volume remains.
-
 ## Updating the OpenAPI spec
 
-Change the Arcane image tag in `compose.yaml` to upgrade the local release.
-With Compose running, run
+Change `ARCANE_IMAGE` in `mise.toml` to upgrade the local release. Then run
 
 ```bash
 mise run openapi:fetch
 mise run generate
 ```
 
-The first task fetches, sorts, and filters `/api/openapi.json` from the local manager.
+The first task exports, sorts, and filters the OpenAPI spec from the pinned image.
 It also removes the local server URL with `internal/client/openapi-overlay.yaml`.
-The second generates the Go client. The spec and client are checked in together.
-Normal builds and `mise run generate` use the checked-in spec without Docker.
+The second generates the Go client and Terraform bindings. Generated Go files
+are ignored. Run `mise run generate` after checkout and before building or
+testing. Generation uses the checked-in spec without Docker.
 
 The checked-in spec keeps the operation IDs listed in
 `internal/client/openapi-filter.yaml` and removes unused components. When adding an
 operation, update that filter, then fetch and generate again.
+
+## Terraform code generation
+
+`internal/cmd/codegen/provider.yaml` describes resource and data source schemas,
+OpenAPI operations, and field mappings. Run `mise run generate` after changing
+the mappings or the spec. CI generates the bindings before running checks.
+
+Each attribute declares its Terraform type and mode. Go names come from the
+Terraform name, such as `auth_type` becoming `AuthType` and `ssh_key`
+becoming `SSHKey`. API names default to lower camel case. Use `api` when the
+names differ, as with `git_provider` and `provider`.
+
+The `read` mapping selects the client field representation, such as
+`string_ptr` or `nullable_string`. The client field name is derived from the
+API name and can be overridden with `read_field`. The `send` policy selects
+`create`, `update`, or `both`. Updates omit unchanged fields and send JSON
+null for values cleared in the plan. Defaults and replacement behavior are
+declared with `default` and `replace`. The client response type defaults to
+the resource or data source Go name and can be set with `response_type`.
+
+Generated resources and data sources live under
+`internal/provider/<terraform-name>/`, such as `internal/provider/git_credential/`.
+A resource and data source with the same Terraform name share a package. Keep
+their handwritten hooks and unit tests in that package. Provider registration is generated in
+`internal/provider/registration_gen.go`.
+
+Authentication and other API-specific behavior remain in handwritten hooks
+under `internal/provider`. Write-only values are supplied through these hooks
+and cleared from state. The generator currently supports scalar string, bool,
+and int64 attributes, CRUD operations with an HTTP 200 success envelope, and
+ID-based reads.
+
+## Git acceptance tests
+
+Run the Git acceptance suite with
+
+```bash
+mise run test:acc
+```
+
+Testcontainers starts a fresh Arcane, Git, and Docker-in-Docker stack and removes
+it after the suite. The Git container serves HTTP and SSH using Tini. Docker
+must support privileged containers.
+Arcane uses the image pinned in `mise.toml`. The HTTP credentials are test-only.
+SSH client keys are generated in memory for each suite, and the SSH server
+generates its host key when the container starts.
+
+For Colima, set the Docker connection and container socket paths before running
+the task.
+
+```bash
+export DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+```
+
+The tests exercise HTTP and SSH, including saved and inline credentials.
+Arcane requires HTTPS for saved HTTP credentials, so the local HTTP test uses
+inline credentials.
+
+The suite requires Terraform 1.11 or later and is skipped during ordinary
+`go test` runs.
 
 ## Releases
 

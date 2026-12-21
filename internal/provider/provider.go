@@ -51,7 +51,7 @@ func (p *ArcaneProvider) Metadata(_ context.Context, _ provider.MetadataRequest,
 // Schema defines the provider-level configuration schema.
 func (p *ArcaneProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manage Arcane Docker environments, settings, and GitOps syncs.",
+		MarkdownDescription: "Manage Arcane resources, including Git credentials and repositories.",
 		Attributes: map[string]schema.Attribute{
 			"endpoint": schema.StringAttribute{
 				MarkdownDescription: "Arcane API base URL (for example, `https://arcane.example.com/api`). May also be set via the `ARCANE_ENDPOINT` environment variable.",
@@ -141,10 +141,10 @@ func (p *ArcaneProvider) Configure(ctx context.Context, req provider.ConfigureRe
 
 // Resources returns the resources implemented by the provider.
 func (p *ArcaneProvider) Resources(_ context.Context) []func() resource.Resource {
-	return nil
+	return generatedResources()
 }
 
 // DataSources returns the data sources implemented by the provider.
 func (p *ArcaneProvider) DataSources(_ context.Context) []func() datasource.DataSource {
-	return nil
+	return generatedDataSources()
 }
