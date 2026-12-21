@@ -21,7 +21,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
-func TestPrepareRequest(t *testing.T) {
+func TestValidateSync(t *testing.T) {
 	tests := []struct {
 		name, mode, target, compose, project, directory string
 		wantError                                       bool
@@ -44,7 +44,7 @@ func TestPrepareRequest(t *testing.T) {
 				ComposePath: types.StringValue(tt.compose), ProjectID: types.StringValue(tt.project),
 				BackupDirectory: types.StringValue(tt.directory),
 			}
-			_, err := prepareRequest(gitOpsSyncModel{}, plan, gitOpsSyncModel{}, true, &client.GitOpsSync{})
+			err := validateSync(gitOpsSyncModel{}, plan)
 			if (err != nil) != tt.wantError {
 				t.Fatalf("error = %v, want error %t", err, tt.wantError)
 			}

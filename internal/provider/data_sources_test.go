@@ -27,7 +27,7 @@ func (f dataSourceTransport) RoundTrip(req *http.Request) (*http.Response, error
 func TestDataSourceLookups(t *testing.T) {
 	ctx := context.Background()
 	sources := map[string]datasource.DataSource{}
-	for _, factory := range generatedDataSources() {
+	for _, factory := range New("test")().DataSources(ctx) {
 		source := factory()
 		var metadata datasource.MetadataResponse
 		source.Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: "arcane"}, &metadata)

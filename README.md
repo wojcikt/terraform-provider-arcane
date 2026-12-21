@@ -97,7 +97,7 @@ Run the hooks manually with `mise exec -- prek run --all-files`.
 ## Common tasks
 
 ```bash
-mise run generate       # Regenerate the Go client and Terraform bindings
+mise run generate       # Regenerate the Go API client
 mise run openapi:fetch  # Export the spec from the pinned Arcane image
 mise run docs           # Generate docs/ with tfplugindocs
 mise run docs:check     # Validate docs/ with tfplugindocs
@@ -153,49 +153,22 @@ to the spec or bindings.
 The filter lists the operations to retain and removes unused components.
 When adding an operation, update the filter, fetch the spec, and generate again.
 
-## Terraform code generation
+## Terraform bindings
 
-`internal/cmd/codegen/provider.yaml` describes resource and data source schemas,
-OpenAPI operations, and field mappings. Run `mise run generate` after changing
-the mappings or the spec, and commit the regenerated bindings.
+Terraform resources and data sources are maintained directly in
+`internal/provider/`. Each resource package contains its schema, model, and
+lifecycle methods in `resource.go`, with lookup behavior in `data_source.go`
+when applicable. Authentication, request preparation, and name lookups live
+in the same package.
 
-Each attribute declares its Terraform type and mode. Go names come from the
-Terraform name, such as `auth_type` becoming `AuthType` and `ssh_key` becoming
-`SSHKey`. API names default to lower camel case. Use `api` when the names
-differ, as with `git_provider` and `provider`.
+Register new factories in `internal/provider/provider.go`. Shared API and
+Terraform value helpers live in `internal/provider/shared`. Run the provider
+unit tests after changing schemas or mappings, and run the acceptance suite
+for lifecycle changes.
 
-The `read` mapping selects the client field representation, such as
-`string_ptr` or `nullable_string`. The client field name is derived from the
-API name and can be overridden with `read_field`. The `send` policy selects
-`create`, `update`, or `both`. Updates omit unchanged fields. Cleared nullable
-fields are sent as JSON null, and non-nullable fields use their zero value.
-Defaults and replacement behavior are declared with `default` and `replace`.
-The client response type defaults to the resource or data source Go name and
-can be set with `response_type`.
-
-For sensitive optional/computed strings with a `string_ptr` read mapping and
-`send: both`, `preserve_known: true` retains known planned values after apply.
-It also retains the prior state when the API omits the field during refresh.
-
-Generated resources and data sources live under
-`internal/provider/<terraform-name>/`, such as `internal/provider/git_credential/`.
-A resource and data source with the same Terraform name share a package. Keep
-handwritten hooks and unit tests in that package. Generated registrations live in
-`internal/provider/registration_gen.go`. Register handwritten resources in
-`internal/provider/provider.go`. The generator uses `goimports` to remove unused
-imports and format generated files.
-
-Authentication and other API-specific behavior remain in handwritten hooks
-under `internal/provider`. Write-only values are supplied through these hooks
-and cleared from state. The generator supports string, bool, int64, and string
-list attributes, CRUD operations with an HTTP 200 success envelope, and
-ID-based reads. A resource can declare a required, replacement-only `scope`
-attribute for APIs that use an additional path parameter. Scoped resources
-import using `scope-value/id`, such as `environment_id/id` for GitOps syncs.
-
-For generated data sources with `name_lookup`, the generator validates the
-listed API operation and calls the package's `findByName` hook. The hook handles
-exact matching and any pagination.
+The OpenAPI client remains generated. After updating the spec, run
+`mise run generate` and review the handwritten Go mappings against the new
+client types. Commit the regenerated client with the corresponding changes.
 
 ## Environment settings
 
