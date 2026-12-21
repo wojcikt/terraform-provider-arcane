@@ -130,12 +130,17 @@ import using `scope-value/id`.
 
 ## Data sources
 
-The `arcane_git_repository`, `arcane_git_credential`, and
-`arcane_backup_s3_destination` data sources look up existing objects by
-`id`. The `arcane_gitops_sync` data source also requires `environment_id`.
-Git credentials are selected by ID from the credential list. Write-only
-secrets are excluded from these lookups. Sensitive GitOps values can be
-stored in Terraform state.
+The `arcane_git_credential` and `arcane_backup_s3_destination` data sources
+accept exactly one of `id` or `name`. Name matching is exact and
+case-sensitive. The `arcane_git_repository` data source requires `id`, and
+`arcane_gitops_sync` requires `id` and `environment_id`.
+Name lookups use list endpoints and require the corresponding list permissions.
+Write-only secrets are excluded from these lookups. Sensitive GitOps values
+can be stored in Terraform state.
+
+For generated data sources with `name_lookup`, the generator validates the
+listed API operation and calls the package's `findByName` hook. The hook
+handles exact matching and any pagination.
 
 ## Git acceptance tests
 

@@ -43,6 +43,26 @@ func StringListValue(values []string) types.List {
 	return types.ListValueMust(types.StringType, elements)
 }
 
+// DataSourceSelector validates the mutually exclusive ID and name inputs.
+func DataSourceSelector(id, name types.String) (string, string, error) {
+	if id.IsUnknown() || name.IsUnknown() {
+		return "", "", fmt.Errorf("lookup id or name must be known")
+	}
+	if id.IsNull() == name.IsNull() {
+		return "", "", fmt.Errorf("specify exactly one of id or name")
+	}
+	if !id.IsNull() {
+		if id.ValueString() == "" {
+			return "", "", fmt.Errorf("a non-empty id is required")
+		}
+		return "id", id.ValueString(), nil
+	}
+	if name.ValueString() == "" {
+		return "", "", fmt.Errorf("a non-empty name is required")
+	}
+	return "name", name.ValueString(), nil
+}
+
 func CheckAPIResponse(operation string, response interface{ StatusCode() int }, err error) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", operation, err)

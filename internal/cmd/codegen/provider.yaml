@@ -486,12 +486,13 @@ resources:
 data_sources:
   git_credential:
     response_type: GitCredential
-    description: "Looks up a Git credential by ID. Arcane returns credential metadata without the write-only secrets."
+    description: "Looks up a Git credential by ID or exact name. Specify exactly one of `id` or `name`. Arcane returns credential metadata without the write-only secrets."
     read: listGitCredentials
     read_collection: true
+    name_lookup: listGitCredentials
     attributes:
-      - {name: id, type: string, mode: required, read: string, description: "Arcane credential ID."}
-      - {name: name, type: string, mode: computed, read: string, description: "Credential name."}
+      - {name: id, type: string, mode: optional_computed, read: string, description: "Arcane credential ID. Specify either `id` or `name`."}
+      - {name: name, type: string, mode: optional_computed, read: string, description: "Unique credential name. Specify either `id` or `name`."}
       - {name: host, type: string, mode: computed, read: string, description: "Git host, including the port when configured."}
       - {name: auth_type, type: string, mode: computed, read: string, description: "Authentication type, `http` or `ssh`."}
       - {name: repository_count, type: int64, mode: computed, read: int64, description: "Number of repositories using the credential."}
@@ -516,11 +517,12 @@ data_sources:
       - {name: has_ssh_key, type: bool, mode: computed, read: bool_ptr, description: "Whether Arcane has an inline SSH key stored."}
   backup_s3_destination:
     response_type: S3Destination
-    description: "Looks up an Arcane S3 backup destination by ID. The secret access key is not returned."
+    description: "Looks up an Arcane S3 backup destination by ID or exact name. Specify exactly one of `id` or `name`. The secret access key is not returned."
     read: get-s3-destination
+    name_lookup: list-s3-destinations
     attributes:
-      - {name: id, type: string, mode: required, read: string_ptr, description: "Arcane S3 destination ID."}
-      - {name: name, type: string, mode: computed, read: string_ptr, description: "Destination display name."}
+      - {name: id, type: string, mode: optional_computed, read: string_ptr, description: "Arcane S3 destination ID. Specify either `id` or `name`."}
+      - {name: name, type: string, mode: optional_computed, read: string_ptr, description: "Unique destination name. Specify either `id` or `name`."}
       - {name: endpoint, type: string, mode: computed, read: string_ptr, description: "S3-compatible host and optional port, or empty for AWS S3."}
       - {name: bucket, type: string, mode: computed, read: string_ptr, description: "Bucket used for backups."}
       - {name: region, type: string, mode: computed, read: string_ptr, description: "Bucket region."}

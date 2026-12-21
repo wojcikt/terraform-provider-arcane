@@ -15,8 +15,9 @@ import (
 )
 
 var (
-	_ datasource.DataSource              = &backupS3DestinationDataSource{}
-	_ datasource.DataSourceWithConfigure = &backupS3DestinationDataSource{}
+	_ datasource.DataSource                   = &backupS3DestinationDataSource{}
+	_ datasource.DataSourceWithConfigure      = &backupS3DestinationDataSource{}
+	_ datasource.DataSourceWithValidateConfig = &backupS3DestinationDataSource{}
 )
 
 type backupS3DestinationDataSource struct {
@@ -46,10 +47,10 @@ func (d *backupS3DestinationDataSource) Metadata(_ context.Context, req datasour
 
 func (d *backupS3DestinationDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Looks up an Arcane S3 backup destination by ID. The secret access key is not returned.",
+		MarkdownDescription: "Looks up an Arcane S3 backup destination by ID or exact name. Specify exactly one of `id` or `name`. The secret access key is not returned.",
 		Attributes: map[string]schema.Attribute{
-			"id":                schema.StringAttribute{MarkdownDescription: "Arcane S3 destination ID.", Required: true},
-			"name":              schema.StringAttribute{MarkdownDescription: "Destination display name.", Computed: true},
+			"id":                schema.StringAttribute{MarkdownDescription: "Arcane S3 destination ID. Specify either `id` or `name`.", Optional: true, Computed: true},
+			"name":              schema.StringAttribute{MarkdownDescription: "Unique destination name. Specify either `id` or `name`.", Optional: true, Computed: true},
 			"endpoint":          schema.StringAttribute{MarkdownDescription: "S3-compatible host and optional port, or empty for AWS S3.", Computed: true},
 			"bucket":            schema.StringAttribute{MarkdownDescription: "Bucket used for backups.", Computed: true},
 			"region":            schema.StringAttribute{MarkdownDescription: "Bucket region.", Computed: true},
@@ -74,7 +75,22 @@ func (d *backupS3DestinationDataSource) Configure(_ context.Context, req datasou
 	d.client = apiClient
 }
 
+func (d *backupS3DestinationDataSource) ValidateConfig(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {
+	var data backupS3DestinationDataSourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() || data.ID.IsUnknown() || data.Name.IsUnknown() {
+		return
+	}
+	if _, _, err := shared.DataSourceSelector(data.ID, data.Name); err != nil {
+		resp.Diagnostics.AddError("Invalid Backup S3 Destination Lookup", err.Error())
+	}
+}
+
 func (m *backupS3DestinationDataSourceModel) setRemote(remote client.S3Destination) {
+	m.ID = types.StringValue("")
+	if remote.Id != nil {
+		m.ID = types.StringValue(string(*remote.Id))
+	}
 	m.Name = types.StringValue("")
 	if remote.Name != nil {
 		m.Name = types.StringValue(string(*remote.Name))
@@ -111,8 +127,19 @@ func (d *backupS3DestinationDataSource) Read(ctx context.Context, req datasource
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if data.ID.IsNull() || data.ID.IsUnknown() || data.ID.ValueString() == "" {
-		resp.Diagnostics.AddError("Read Backup S3 Destination", "A non-empty id is required.")
+	selector, value, err := shared.DataSourceSelector(data.ID, data.Name)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid Backup S3 Destination Lookup", err.Error())
+		return
+	}
+	if selector == "name" {
+		remote, err := findByName(ctx, d.client, value)
+		if err != nil {
+			resp.Diagnostics.AddError("Read Backup S3 Destination", err.Error())
+			return
+		}
+		data.setRemote(remote)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
 	}
 

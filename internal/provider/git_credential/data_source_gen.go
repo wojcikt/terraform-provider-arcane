@@ -15,8 +15,9 @@ import (
 )
 
 var (
-	_ datasource.DataSource              = &gitCredentialDataSource{}
-	_ datasource.DataSourceWithConfigure = &gitCredentialDataSource{}
+	_ datasource.DataSource                   = &gitCredentialDataSource{}
+	_ datasource.DataSourceWithConfigure      = &gitCredentialDataSource{}
+	_ datasource.DataSourceWithValidateConfig = &gitCredentialDataSource{}
 )
 
 type gitCredentialDataSource struct {
@@ -41,10 +42,10 @@ func (d *gitCredentialDataSource) Metadata(_ context.Context, req datasource.Met
 
 func (d *gitCredentialDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Looks up a Git credential by ID. Arcane returns credential metadata without the write-only secrets.",
+		MarkdownDescription: "Looks up a Git credential by ID or exact name. Specify exactly one of `id` or `name`. Arcane returns credential metadata without the write-only secrets.",
 		Attributes: map[string]schema.Attribute{
-			"id":               schema.StringAttribute{MarkdownDescription: "Arcane credential ID.", Required: true},
-			"name":             schema.StringAttribute{MarkdownDescription: "Credential name.", Computed: true},
+			"id":               schema.StringAttribute{MarkdownDescription: "Arcane credential ID. Specify either `id` or `name`.", Optional: true, Computed: true},
+			"name":             schema.StringAttribute{MarkdownDescription: "Unique credential name. Specify either `id` or `name`.", Optional: true, Computed: true},
 			"host":             schema.StringAttribute{MarkdownDescription: "Git host, including the port when configured.", Computed: true},
 			"auth_type":        schema.StringAttribute{MarkdownDescription: "Authentication type, `http` or `ssh`.", Computed: true},
 			"repository_count": schema.Int64Attribute{MarkdownDescription: "Number of repositories using the credential.", Computed: true},
@@ -64,7 +65,19 @@ func (d *gitCredentialDataSource) Configure(_ context.Context, req datasource.Co
 	d.client = apiClient
 }
 
+func (d *gitCredentialDataSource) ValidateConfig(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {
+	var data gitCredentialDataSourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() || data.ID.IsUnknown() || data.Name.IsUnknown() {
+		return
+	}
+	if _, _, err := shared.DataSourceSelector(data.ID, data.Name); err != nil {
+		resp.Diagnostics.AddError("Invalid Git Credential Lookup", err.Error())
+	}
+}
+
 func (m *gitCredentialDataSourceModel) setRemote(remote client.GitCredential) {
+	m.ID = types.StringValue(string(remote.Id))
 	m.Name = types.StringValue(string(remote.Name))
 	m.Host = types.StringValue(string(remote.Host))
 	m.AuthType = types.StringValue(string(remote.AuthType))
@@ -78,8 +91,19 @@ func (d *gitCredentialDataSource) Read(ctx context.Context, req datasource.ReadR
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if data.ID.IsNull() || data.ID.IsUnknown() || data.ID.ValueString() == "" {
-		resp.Diagnostics.AddError("Read Git Credential", "A non-empty id is required.")
+	selector, value, err := shared.DataSourceSelector(data.ID, data.Name)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid Git Credential Lookup", err.Error())
+		return
+	}
+	if selector == "name" {
+		remote, err := findByName(ctx, d.client, value)
+		if err != nil {
+			resp.Diagnostics.AddError("Read Git Credential", err.Error())
+			return
+		}
+		data.setRemote(remote)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
 	}
 

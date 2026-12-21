@@ -14,6 +14,7 @@ inverseOperationIds:
   - updateGitOpsSync
   - deleteGitOpsSync
   - create-s3-destination
+  - list-s3-destinations
   - get-s3-destination
   - update-s3-destination
   - delete-s3-destination

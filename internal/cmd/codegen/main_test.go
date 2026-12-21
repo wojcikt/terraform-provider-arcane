@@ -17,6 +17,10 @@ func TestDataSourceMappings(t *testing.T) {
 	id := attribute{Name: "id", Type: "string", Mode: "required", Read: "string_ptr"}
 	scope := attribute{Name: "environment_id", Type: "string", Mode: "required"}
 	credentialID := attribute{Name: "id", Type: "string", Mode: "required", Read: "string"}
+	lookupID := attribute{Name: "id", Type: "string", Mode: "optional_computed", Read: "string_ptr"}
+	lookupName := attribute{Name: "name", Type: "string", Mode: "optional_computed", Read: "string_ptr"}
+	credentialLookupID := attribute{Name: "id", Type: "string", Mode: "optional_computed", Read: "string"}
+	credentialLookupName := attribute{Name: "name", Type: "string", Mode: "optional_computed", Read: "string"}
 	tests := []struct {
 		name string
 		spec dataSourceSpec
@@ -29,6 +33,11 @@ func TestDataSourceMappings(t *testing.T) {
 		{name: "unknown scope", spec: dataSourceSpec{ResponseType: "GitOpsSync", Read: "getGitOpsSync", Scope: "missing", Attributes: []attribute{id}}, err: "scope must be"},
 		{name: "collection with path", spec: dataSourceSpec{ResponseType: "GitRepository", Read: "getGitRepository", ReadCollection: true, Attributes: []attribute{id}}, err: "collection reads"},
 		{name: "unmapped output", spec: dataSourceSpec{ResponseType: "GitRepository", Read: "getGitRepository", Attributes: []attribute{id, {Name: "name", Type: "string", Mode: "computed"}}}, err: "require a read mapping"},
+		{name: "credential name lookup", spec: dataSourceSpec{ResponseType: "GitCredential", Read: "listGitCredentials", ReadCollection: true, NameLookup: "listGitCredentials", Attributes: []attribute{credentialLookupID, credentialLookupName}}},
+		{name: "S3 name lookup", spec: dataSourceSpec{ResponseType: "S3Destination", Read: "get-s3-destination", NameLookup: "list-s3-destinations", Attributes: []attribute{lookupID, lookupName}}},
+		{name: "name lookup with required ID", spec: dataSourceSpec{ResponseType: "S3Destination", Read: "get-s3-destination", NameLookup: "list-s3-destinations", Attributes: []attribute{id, lookupName}}, err: "optional/computed id"},
+		{name: "name lookup with computed name", spec: dataSourceSpec{ResponseType: "S3Destination", Read: "get-s3-destination", NameLookup: "list-s3-destinations", Attributes: []attribute{lookupID, {Name: "name", Type: "string", Mode: "computed", Read: "string_ptr"}}}, err: "optional/computed string name"},
+		{name: "name lookup with wrong list", spec: dataSourceSpec{ResponseType: "S3Destination", Read: "get-s3-destination", NameLookup: "listGitCredentials", Attributes: []attribute{lookupID, lookupName}}, err: "must list S3Destination"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
