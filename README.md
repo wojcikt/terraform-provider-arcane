@@ -98,7 +98,7 @@ operation, update that filter, then fetch and generate again.
 
 `internal/cmd/codegen/provider.yaml` describes resource and data source schemas,
 OpenAPI operations, and field mappings. Run `mise run generate` after changing
-the mappings or the spec. CI generates the bindings before running checks.
+the mappings or the spec, and commit the regenerated bindings.
 
 Each attribute declares its Terraform type and mode. Go names come from the
 Terraform name, such as `auth_type` becoming `AuthType` and `ssh_key`
