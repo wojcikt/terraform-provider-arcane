@@ -8,13 +8,14 @@ The provider serves Terraform plugin protocol version 6.
 
 | Resource | Purpose |
 | --- | --- |
+| [`arcane_secret`](docs/resources/secret.md) | Manage a manual global secret. |
 | [`arcane_git_credential`](docs/resources/git_credential.md) | Manage a Git credential shared by repositories. |
 | [`arcane_git_repository`](docs/resources/git_repository.md) | Register a Git repository with Arcane. |
 | [`arcane_gitops_sync`](docs/resources/gitops_sync.md) | Manage a GitOps sync in an environment. |
 | [`arcane_environment_settings`](docs/resources/environment_settings.md) | Manage selected environment automation settings. |
 | [`arcane_backup_s3_destination`](docs/resources/backup_s3_destination.md) | Manage an S3 backup destination. |
 
-The Git and S3 resources also have data sources of the same name. See the
+The Git, S3, and secret resources also have data sources of the same name. See the
 [data source documentation](docs/data-sources/) and [examples](examples/) for
 configuration and import details.
 
@@ -46,8 +47,12 @@ resource "arcane_git_repository" "config" {
 }
 ```
 
-Write-only inputs require Terraform 1.11 or later. For credentials and S3
-secrets, use the relevant `*_wo` attributes and change `secret_wo_version`
+Write-only inputs require Terraform 1.11 or later. For manual global secrets,
+use `value_wo` and change `value_wo_version` to rotate the value. The secret
+data source returns metadata only and accepts exactly one of `id` or `key`.
+Keys can be shared across environment scopes, so use the ID for ambiguous keys.
+
+For credentials and S3 secrets, use the relevant `*_wo` attributes and change `secret_wo_version`
 or `secret_access_key_wo_version` to rotate them. S3 connection changes and
 changes to an inline-authenticated repository's URL also require the secret.
 The repository resource supports a saved credential via `credential_id`.

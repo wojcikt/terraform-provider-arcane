@@ -14,4 +14,5 @@ func TestAccProvider(t *testing.T) {
 	t.Run("repository", func(t *testing.T) { testGitRepositories(t, keys) })
 	t.Run("gitops_sync", func(t *testing.T) { testGitOpsSync(t, keys) })
 	t.Run("backup_s3_destination", testBackupS3Destination)
+	t.Run("secret", testSecret)
 }
