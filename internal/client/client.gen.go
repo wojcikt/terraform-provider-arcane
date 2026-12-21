@@ -801,6 +801,26 @@ type MessageResponse struct {
 	Message string `json:"message"`
 }
 
+// PaginatedS3Destination defines model for PaginatedS3Destination.
+type PaginatedS3Destination struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: http://localhost:/api/schemas/PaginatedS3Destination.json
+	Schema *string `json:"$schema,omitempty"`
+
+	// Data Array of items for the current page
+	Data nullable.Nullable[[]S3Destination] `json:"data"`
+
+	// FailedEnvironments Environments whose results are missing from a multi-environment response
+	FailedEnvironments nullable.Nullable[[]EnvironmentFailure] `json:"failedEnvironments,omitempty"`
+
+	// Pagination Pagination metadata
+	Pagination PaginationResponse `json:"pagination"`
+
+	// Success Whether the request was successful
+	Success bool `json:"success"`
+}
+
 // PaginationResponse defines model for PaginationResponse.
 type PaginationResponse struct {
 	// CurrentPage Current page number (1-indexed)
@@ -904,6 +924,24 @@ type ListContainersParams struct {
 type DeleteGitOpsSyncParams struct {
 	// RemoveStack Also remove the swarm stack a swarm_stack sync deployed
 	RemoveStack *bool `form:"removeStack,omitempty" json:"removeStack,omitempty"`
+}
+
+// ListS3DestinationsParams defines parameters for ListS3Destinations.
+type ListS3DestinationsParams struct {
+	// Search Search query
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Column to sort by
+	Sort *string `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Order Sort direction
+	Order *string `form:"order,omitempty" json:"order,omitempty"`
+
+	// Start Start index
+	Start *int64 `form:"start,omitempty" json:"start,omitempty"`
+
+	// Limit Limit
+	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DeleteS3DestinationParams defines parameters for DeleteS3Destination.
@@ -1066,6 +1104,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
 	UpdateGitOpsSync(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListS3Destinations List S3 destinations
+	//
+	// List saved S3-compatible backup destinations with search, sorting, and pagination
+	//
+	// Corresponds with GET /backups/s3 (the `ListS3Destinations` operationId).
+	ListS3Destinations(ctx context.Context, params *ListS3DestinationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateS3DestinationWithBody Create S3 destination
 	//
@@ -1330,6 +1375,23 @@ func (c *Client) UpdateGitOpsSyncWithBody(ctx context.Context, id string, syncId
 // Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
 func (c *Client) UpdateGitOpsSync(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateGitOpsSyncRequest(c.Server, id, syncId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListS3Destinations List S3 destinations
+//
+// # List saved S3-compatible backup destinations with search, sorting, and pagination
+//
+// Corresponds with GET /backups/s3 (the `ListS3Destinations` operationId).
+func (c *Client) ListS3Destinations(ctx context.Context, params *ListS3DestinationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListS3DestinationsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2078,6 +2140,108 @@ func NewUpdateGitOpsSyncRequestWithBody(server string, id string, syncId string,
 	return req, nil
 }
 
+// NewListS3DestinationsRequest constructs an http.Request for the ListS3Destinations method
+func NewListS3DestinationsRequest(server string, params *ListS3DestinationsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/backups/s3"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Order != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "order", *params.Order, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Start != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "start", *params.Start, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCreateS3DestinationRequest calls the generic CreateS3Destination builder with application/json body
 func NewCreateS3DestinationRequest(server string, body CreateS3DestinationJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2697,6 +2861,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
 	UpdateGitOpsSyncWithResponse(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGitOpsSyncResponse, error)
 
+	// ListS3DestinationsWithResponse List S3 destinations
+	//
+	// List saved S3-compatible backup destinations with search, sorting, and pagination
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /backups/s3 (the `ListS3Destinations` operationId).
+	ListS3DestinationsWithResponse(ctx context.Context, params *ListS3DestinationsParams, reqEditors ...RequestEditorFn) (*ListS3DestinationsResponse, error)
+
 	// CreateS3DestinationWithBodyWithResponse Create S3 destination
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -3091,6 +3264,54 @@ func (r UpdateGitOpsSyncResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateGitOpsSyncResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListS3DestinationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PaginatedS3Destination
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListS3DestinationsResponse) GetJSON200() *PaginatedS3Destination {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListS3DestinationsResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListS3DestinationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListS3DestinationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListS3DestinationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListS3DestinationsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3826,6 +4047,21 @@ func (c *ClientWithResponses) UpdateGitOpsSyncWithResponse(ctx context.Context, 
 	return ParseUpdateGitOpsSyncResponse(rsp)
 }
 
+// ListS3DestinationsWithResponse List S3 destinations
+//
+// # List saved S3-compatible backup destinations with search, sorting, and pagination
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /backups/s3 (the `ListS3Destinations` operationId).
+func (c *ClientWithResponses) ListS3DestinationsWithResponse(ctx context.Context, params *ListS3DestinationsParams, reqEditors ...RequestEditorFn) (*ListS3DestinationsResponse, error) {
+	rsp, err := c.ListS3Destinations(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListS3DestinationsResponse(rsp)
+}
+
 // CreateS3DestinationWithBodyWithResponse Create S3 destination
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4247,6 +4483,39 @@ func ParseUpdateGitOpsSyncResponse(rsp *http.Response) (*UpdateGitOpsSyncRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ApiResponseGitOpsSync
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListS3DestinationsResponse parses an HTTP response from a ListS3DestinationsWithResponse call
+func ParseListS3DestinationsResponse(rsp *http.Response) (*ListS3DestinationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListS3DestinationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PaginatedS3Destination
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

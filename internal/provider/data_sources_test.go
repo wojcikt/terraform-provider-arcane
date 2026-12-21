@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"reflect"
@@ -40,6 +41,8 @@ func TestDataSourceLookups(t *testing.T) {
 		path       string
 		status     int
 		body       string
+		pages      []string
+		search     string
 		want       map[string]any
 		diagnostic string
 	}{
@@ -48,6 +51,66 @@ func TestDataSourceLookups(t *testing.T) {
 			input: map[string]string{"id": "cred"}, path: "/gitops/credentials", status: 200,
 			body: `{"success":true,"data":[{"id":"other","name":"Other"},{"id":"cred","name":"Deploy","host":"git.example","authType":"ssh","repositoryCount":2}]}`,
 			want: map[string]any{"name": "Deploy", "host": "git.example", "auth_type": "ssh", "repository_count": int64(2)},
+		},
+		{
+			name: "credential by exact name", source: "arcane_git_credential",
+			input: map[string]string{"name": "Deploy"}, path: "/gitops/credentials", status: 200,
+			body: `{"success":true,"data":[{"id":"other","name":"Deploy-old"},{"id":"cred","name":"Deploy","host":"git.example","authType":"ssh"}]}`,
+			want: map[string]any{"id": "cred", "name": "Deploy", "host": "git.example"},
+		},
+		{
+			name: "credential name missing", source: "arcane_git_credential",
+			input: map[string]string{"name": "deploy"}, path: "/gitops/credentials", status: 200,
+			body: `{"success":true,"data":[{"id":"cred","name":"Deploy"}]}`, diagnostic: "no Git credential found",
+		},
+		{
+			name: "duplicate credential name", source: "arcane_git_credential",
+			input: map[string]string{"name": "Deploy"}, path: "/gitops/credentials", status: 200,
+			body: `{"success":true,"data":[{"id":"one","name":"Deploy"},{"id":"two","name":"Deploy"}]}`, diagnostic: "multiple Git credentials",
+		},
+		{
+			name: "S3 name on second page", source: "arcane_backup_s3_destination",
+			input: map[string]string{"name": "Backups"}, path: "/backups/s3", status: 200, search: "Backups",
+			pages: []string{
+				`{"success":true,"data":[{"id":"other","name":"Backups-old"}],"pagination":{"hasNextPage":true}}`,
+				`{"success":true,"data":[{"id":"dest","name":"Backups","bucket":"archive","secretConfigured":true}],"pagination":{"hasNextPage":false}}`,
+			},
+			want: map[string]any{"id": "dest", "name": "Backups", "bucket": "archive", "secret_configured": true},
+		},
+		{
+			name: "duplicate S3 name across pages", source: "arcane_backup_s3_destination",
+			input: map[string]string{"name": "Backups"}, path: "/backups/s3", status: 200, search: "Backups",
+			pages: []string{
+				`{"success":true,"data":[{"id":"one","name":"Backups"}],"pagination":{"hasNextPage":true}}`,
+				`{"success":true,"data":[{"id":"two","name":"Backups"}],"pagination":{"hasNextPage":false}}`,
+			}, diagnostic: "multiple S3 destinations",
+		},
+		{
+			name: "S3 name missing", source: "arcane_backup_s3_destination",
+			input: map[string]string{"name": "Backups"}, path: "/backups/s3", status: 200, search: "Backups",
+			body: `{"success":true,"data":[{"id":"other","name":"Backups-old"}],"pagination":{"hasNextPage":false}}`, diagnostic: "no S3 destination found",
+		},
+		{
+			name: "S3 empty page with next page", source: "arcane_backup_s3_destination",
+			input: map[string]string{"name": "Backups"}, path: "/backups/s3", status: 200, search: "Backups",
+			body: `{"success":true,"data":[],"pagination":{"hasNextPage":true}}`, diagnostic: "empty S3 destination page",
+		},
+		{
+			name: "S3 list failed", source: "arcane_backup_s3_destination",
+			input: map[string]string{"name": "Backups"}, path: "/backups/s3", status: 403, search: "Backups",
+			body: `{}`, diagnostic: "HTTP 403",
+		},
+		{
+			name: "both selectors", source: "arcane_git_credential",
+			input: map[string]string{"id": "cred", "name": "Deploy"}, diagnostic: "exactly one",
+		},
+		{
+			name: "no selector", source: "arcane_backup_s3_destination",
+			input: map[string]string{}, diagnostic: "exactly one",
+		},
+		{
+			name: "empty name", source: "arcane_backup_s3_destination",
+			input: map[string]string{"name": ""}, diagnostic: "non-empty name",
 		},
 		{
 			name: "repository", source: "arcane_git_repository",
@@ -126,13 +189,28 @@ func TestDataSourceLookups(t *testing.T) {
 				}
 			}
 
+			requests := 0
 			transport := dataSourceTransport(func(req *http.Request) (*http.Response, error) {
 				if test.path == "" || req.Method != http.MethodGet || req.URL.Path != test.path {
 					t.Errorf("unexpected request %s %s", req.Method, req.URL.Path)
 				}
+				if test.search != "" {
+					query := req.URL.Query()
+					if query.Get("search") != test.search || query.Get("start") != fmt.Sprint(requests) || query.Get("limit") != "100" {
+						t.Errorf("unexpected pagination query %v", query)
+					}
+				}
+				body := test.body
+				if len(test.pages) > 0 {
+					if requests >= len(test.pages) {
+						t.Fatal("unexpected extra page")
+					}
+					body = test.pages[requests]
+				}
+				requests++
 				return &http.Response{
 					StatusCode: test.status, Header: http.Header{"Content-Type": {"application/json"}},
-					Body: io.NopCloser(strings.NewReader(test.body)), Request: req,
+					Body: io.NopCloser(strings.NewReader(body)), Request: req,
 				}, nil
 			})
 			api, err := client.New("https://arcane.example", "key", "test", client.WithHTTPClient(&http.Client{Transport: transport}))
@@ -155,6 +233,16 @@ func TestDataSourceLookups(t *testing.T) {
 				values[name] = tftypes.NewValue(typ, value)
 			}
 			req := datasource.ReadRequest{Config: tfsdk.Config{Schema: schemaResp.Schema, Raw: tftypes.NewValue(objectType, values)}}
+			if validator, ok := source.(datasource.DataSourceWithValidateConfig); ok {
+				var validation datasource.ValidateConfigResponse
+				validator.ValidateConfig(ctx, datasource.ValidateConfigRequest{Config: req.Config}, &validation)
+				id, hasID := test.input["id"]
+				name, hasName := test.input["name"]
+				invalid := hasID == hasName || (hasID && id == "") || (hasName && name == "")
+				if validation.Diagnostics.HasError() != invalid {
+					t.Errorf("validation diagnostics = %v, invalid = %t", validation.Diagnostics, invalid)
+				}
+			}
 			resp := datasource.ReadResponse{State: tfsdk.State{Schema: schemaResp.Schema}}
 			source.Read(ctx, req, &resp)
 			if test.diagnostic != "" {

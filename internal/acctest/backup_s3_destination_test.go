@@ -27,6 +27,9 @@ func testBackupS3Destination(t *testing.T) {
 data "arcane_backup_s3_destination" "existing" {
   id = arcane_backup_s3_destination.test.id
 }
+data "arcane_backup_s3_destination" "by_name" {
+  name = arcane_backup_s3_destination.test.name
+}
 `,
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet(address, "id"),
@@ -34,6 +37,7 @@ data "arcane_backup_s3_destination" "existing" {
 					resource.TestCheckResourceAttr(address, "secret_configured", "true"),
 					resource.TestCheckResourceAttrPair("data.arcane_backup_s3_destination.existing", "bucket", address, "bucket"),
 					resource.TestCheckResourceAttrPair("data.arcane_backup_s3_destination.existing", "secret_configured", address, "secret_configured"),
+					resource.TestCheckResourceAttrPair("data.arcane_backup_s3_destination.by_name", "id", address, "id"),
 					resource.TestCheckNoResourceAttr(address, "secret_access_key_wo"),
 				),
 			},

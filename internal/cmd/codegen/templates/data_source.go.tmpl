@@ -17,6 +17,7 @@ import (
 var (
     _ datasource.DataSource = &{{.Variable}}DataSource{}
     _ datasource.DataSourceWithConfigure = &{{.Variable}}DataSource{}
+    {{if .NameLookup}}_ datasource.DataSourceWithValidateConfig = &{{.Variable}}DataSource{}{{end}}
 )
 
 type {{.Variable}}DataSource struct {
@@ -56,6 +57,17 @@ func (d *{{.Variable}}DataSource) Configure(_ context.Context, req datasource.Co
     d.client = apiClient
 }
 
+{{if .NameLookup}}
+func (d *{{.Variable}}DataSource) ValidateConfig(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {
+    var data {{.Variable}}DataSourceModel
+    resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+    if resp.Diagnostics.HasError() || data.ID.IsUnknown() || data.Name.IsUnknown() { return }
+    if _, _, err := shared.DataSourceSelector(data.ID, data.Name); err != nil {
+        resp.Diagnostics.AddError("Invalid {{.Label}} Lookup", err.Error())
+    }
+}
+{{end}}
+
 func (m *{{.Variable}}DataSourceModel) setRemote(remote client.{{.ResponseType}}) {
     {{range .Attributes}}{{if and .Read (ne .Mode "required")}}{{readAssign .}}
     {{end}}{{end}}
@@ -65,10 +77,28 @@ func (d *{{.Variable}}DataSource) Read(ctx context.Context, req datasource.ReadR
     var data {{.Variable}}DataSourceModel
     resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
     if resp.Diagnostics.HasError() { return }
+    {{- if .NameLookup}}
+    selector, value, err := shared.DataSourceSelector(data.ID, data.Name)
+    if err != nil {
+        resp.Diagnostics.AddError("Invalid {{.Label}} Lookup", err.Error())
+        return
+    }
+    if selector == "name" {
+        remote, err := findByName(ctx, d.client, value)
+        if err != nil {
+            resp.Diagnostics.AddError("Read {{.Label}}", err.Error())
+            return
+        }
+        data.setRemote(remote)
+        resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+        return
+    }
+    {{- else}}
     if data.ID.IsNull() || data.ID.IsUnknown() || data.ID.ValueString() == "" {
         resp.Diagnostics.AddError("Read {{.Label}}", "A non-empty id is required.")
         return
     }
+    {{- end}}
     {{if .Scope.Name}}if data.{{.Scope.Go}}.IsNull() || data.{{.Scope.Go}}.IsUnknown() || data.{{.Scope.Go}}.ValueString() == "" {
         resp.Diagnostics.AddError("Read {{.Label}}", "A non-empty {{.Scope.Name}} is required.")
         return

@@ -46,6 +46,7 @@ type dataSourceSpec struct {
 	ResponseType   string `yaml:"response_type"`
 	Scope          string `yaml:"scope"`
 	ReadCollection bool   `yaml:"read_collection"`
+	NameLookup     string `yaml:"name_lookup"`
 	Description    string
 	Read           string
 	Attributes     []attribute
@@ -87,6 +88,7 @@ type templateData struct {
 	Scope                                                                      attribute
 	StringDefault, BoolDefault, Int64Default, StringPlanModifier               bool
 	CreateEnvelope, ReadEnvelope, UpdateEnvelope, DeleteQuery                  bool
+	NameLookup                                                                 bool
 }
 
 type registrationEntry struct {
@@ -573,8 +575,30 @@ func dataSourceData(name string, spec dataSourceSpec, api *apiSpec) (templateDat
 	if err != nil {
 		return d, err
 	}
-	if d.ID.Mode != "required" {
+	if spec.NameLookup == "" && d.ID.Mode != "required" {
 		return d, fmt.Errorf("data source id must be required")
+	}
+	if spec.NameLookup != "" {
+		if d.ID.Mode != "optional_computed" || spec.Scope != "" {
+			return d, fmt.Errorf("name lookups require an optional/computed id and cannot use a scope")
+		}
+		var nameAttr attribute
+		for _, attr := range d.Attributes {
+			if attr.Name == "name" {
+				nameAttr = attr
+			}
+		}
+		if nameAttr.Type != "string" || nameAttr.Mode != "optional_computed" || nameAttr.Read == "" {
+			return d, fmt.Errorf("name lookups require an optional/computed string name with a read mapping")
+		}
+		list, err := api.operation(spec.NameLookup, "get")
+		if err != nil {
+			return d, err
+		}
+		if !list.Envelope || strings.Contains(list.Path, "{") || list.DataType != d.ResponseType || api.resolve(object(list.Data["items"]))["properties"] == nil {
+			return d, fmt.Errorf("name lookup must list %s without path parameters", d.ResponseType)
+		}
+		d.NameLookup = true
 	}
 	read, err := api.operation(spec.Read, "get")
 	if err != nil {
@@ -612,7 +636,7 @@ func dataSourceData(name string, spec dataSourceSpec, api *apiSpec) (templateDat
 		if attr.UseStateForUnknown {
 			return d, fmt.Errorf("%s: use_state_for_unknown is only supported for resources", attr.Name)
 		}
-		if attr.Name != "id" && attr.Name != spec.Scope && attr.Mode != "computed" {
+		if attr.Name != "id" && attr.Name != spec.Scope && (!d.NameLookup || attr.Name != "name") && attr.Mode != "computed" {
 			return d, fmt.Errorf("%s: data source attributes other than id and scope must be computed", attr.Name)
 		}
 		if attr.Name != spec.Scope && attr.Read == "" {

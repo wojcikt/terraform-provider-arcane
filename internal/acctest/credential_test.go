@@ -28,6 +28,9 @@ func testGitCredential(t *testing.T, transport string, keys gitSSHKeys) {
 data "arcane_git_credential" "existing" {
   id = arcane_git_credential.test.id
 }
+data "arcane_git_credential" "by_name" {
+  name = arcane_git_credential.test.name
+}
 `,
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet(address, "id"),
@@ -35,6 +38,7 @@ data "arcane_git_credential" "existing" {
 					resource.TestCheckResourceAttr(address, "auth_type", settings.AuthType),
 					resource.TestCheckResourceAttrPair("data.arcane_git_credential.existing", "host", address, "host"),
 					resource.TestCheckResourceAttrPair("data.arcane_git_credential.existing", "auth_type", address, "auth_type"),
+					resource.TestCheckResourceAttrPair("data.arcane_git_credential.by_name", "id", address, "id"),
 					resource.TestCheckNoResourceAttr(address, "token_wo"),
 					resource.TestCheckNoResourceAttr(address, "ssh_key_wo"),
 					resource.TestCheckNoResourceAttr(address, "ssh_key_passphrase_wo"),

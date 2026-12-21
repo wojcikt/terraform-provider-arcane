@@ -450,6 +450,101 @@
       }
     },
     "/backups/s3": {
+      "get": {
+        "operationId": "list-s3-destinations",
+        "summary": "List S3 destinations",
+        "description": "List saved S3-compatible backup destinations with search, sorting, and pagination",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "description": "Search query",
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "description": "Column to sort by",
+              "type": "string"
+            },
+            "explode": false
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Sort direction",
+            "schema": {
+              "description": "Sort direction",
+              "type": "string",
+              "default": "asc"
+            },
+            "explode": false
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "description": "Start index",
+            "schema": {
+              "description": "Start index",
+              "type": "integer",
+              "format": "int64",
+              "default": 0
+            },
+            "explode": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Limit",
+            "schema": {
+              "description": "Limit",
+              "type": "integer",
+              "format": "int64",
+              "default": 20
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedS3Destination"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "S3 Destinations"
+        ]
+      },
       "post": {
         "operationId": "create-s3-destination",
         "summary": "Create S3 destination",
@@ -2711,6 +2806,54 @@
         "additionalProperties": false,
         "required": [
           "message"
+        ]
+      },
+      "PaginatedS3Destination": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "http://localhost:/api/schemas/PaginatedS3Destination.json"
+            ],
+            "readOnly": true
+          },
+          "data": {
+            "description": "Array of items for the current page",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/S3Destination"
+            }
+          },
+          "failedEnvironments": {
+            "description": "Environments whose results are missing from a multi-environment response",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentFailure"
+            }
+          },
+          "pagination": {
+            "description": "Pagination metadata",
+            "$ref": "#/components/schemas/PaginationResponse"
+          },
+          "success": {
+            "description": "Whether the request was successful",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "pagination",
+          "success"
         ]
       },
       "PaginationResponse": {
