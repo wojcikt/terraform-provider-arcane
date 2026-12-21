@@ -192,3 +192,148 @@ func TestRemoteEmptyBackupPaths(t *testing.T) {
 		t.Fatalf("omitted backup paths should be an empty list, got %v", model.BackupPaths)
 	}
 }
+
+func TestSensitiveResourceLifecycle(t *testing.T) {
+	for _, applyResponse := range []string{"omitted", "changed"} {
+		t.Run(applyResponse, func(t *testing.T) {
+			ctx := context.Background()
+			var remote, lastBody map[string]any
+			readValues := false
+			transport := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				switch req.Method {
+				case http.MethodPost, http.MethodPatch:
+					lastBody = nil
+					if err := json.NewDecoder(req.Body).Decode(&lastBody); err != nil {
+						t.Fatal(err)
+					}
+					if req.Method == http.MethodPost {
+						remote = map[string]any{"id": "sync-id", "environmentId": "0"}
+					}
+					maps.Copy(remote, lastBody)
+				case http.MethodGet:
+				default:
+					t.Fatalf("unexpected method %s", req.Method)
+				}
+				data := maps.Clone(remote)
+				if req.Method != http.MethodGet || !readValues {
+					delete(data, "envContent")
+					delete(data, "preDeployEnv")
+					if req.Method != http.MethodGet && applyResponse == "changed" {
+						data["envContent"] = "different"
+						data["preDeployEnv"] = "different"
+					}
+				}
+				body, err := json.Marshal(map[string]any{"success": true, "data": data})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
+			})
+			api, err := client.New("http://arcane.test/api", "test-key", "test", client.WithHTTPClient(&http.Client{Transport: transport}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := &gitOpsSyncResource{client: api}
+			var schemaResp resource.SchemaResponse
+			r.Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+			schema := schemaResp.Schema
+			plan := tfsdk.Plan{Schema: schema}
+			model := gitOpsSyncModel{
+				EnvironmentID: types.StringValue("0"), Name: types.StringValue("demo"),
+				RepositoryID: types.StringValue("repo-id"), Branch: types.StringValue("main"),
+				Mode: types.StringValue("deploy"), TargetType: types.StringValue("project"),
+				ComposePath: types.StringValue("compose.yaml"), BackupPaths: types.ListNull(types.StringType),
+				EnvContent: types.StringValue("EXAMPLE=one"), PreDeployEnv: types.StringValue("STEP=one"),
+			}
+			setPlan := func() {
+				if diags := plan.Set(ctx, &model); diags.HasError() {
+					t.Fatal(diags)
+				}
+			}
+			checkState := func(state tfsdk.State, env, pre string) {
+				t.Helper()
+				var got gitOpsSyncModel
+				if diags := state.Get(ctx, &got); diags.HasError() {
+					t.Fatal(diags)
+				}
+				if !got.EnvContent.Equal(types.StringValue(env)) || !got.PreDeployEnv.Equal(types.StringValue(pre)) {
+					t.Fatal("sensitive state does not match expected values")
+				}
+			}
+			setPlan()
+			create := resource.CreateResponse{State: tfsdk.State{Schema: schema}}
+			r.Create(ctx, resource.CreateRequest{Plan: plan, Config: tfsdk.Config{Schema: schema, Raw: plan.Raw}}, &create)
+			if create.Diagnostics.HasError() {
+				t.Fatal(create.Diagnostics)
+			}
+			if lastBody["envContent"] != "EXAMPLE=one" || lastBody["preDeployEnv"] != "STEP=one" {
+				t.Fatal("create did not send both configured fields")
+			}
+			checkState(create.State, "EXAMPLE=one", "STEP=one")
+			read := resource.ReadResponse{State: create.State}
+			r.Read(ctx, resource.ReadRequest{State: create.State}, &read)
+			if read.Diagnostics.HasError() {
+				t.Fatal(read.Diagnostics)
+			}
+			checkState(read.State, "EXAMPLE=one", "STEP=one")
+			if diags := read.State.Get(ctx, &model); diags.HasError() {
+				t.Fatal(diags)
+			}
+			model.EnvContent = types.StringValue("")
+			model.PreDeployEnv = types.StringValue("STEP=two")
+			setPlan()
+			update := resource.UpdateResponse{State: read.State}
+			r.Update(ctx, resource.UpdateRequest{Plan: plan, State: read.State, Config: tfsdk.Config{Schema: schema, Raw: plan.Raw}}, &update)
+			if update.Diagnostics.HasError() {
+				t.Fatal(update.Diagnostics)
+			}
+			if lastBody["envContent"] != "" || lastBody["preDeployEnv"] != "STEP=two" {
+				t.Fatal("update did not send both changed fields")
+			}
+			checkState(update.State, "", "STEP=two")
+			remote["envContent"], remote["preDeployEnv"] = "EXAMPLE=remote", "STEP=remote"
+			readValues = true
+			read = resource.ReadResponse{State: update.State}
+			r.Read(ctx, resource.ReadRequest{State: update.State}, &read)
+			if read.Diagnostics.HasError() {
+				t.Fatal(read.Diagnostics)
+			}
+			checkState(read.State, "EXAMPLE=remote", "STEP=remote")
+			importState := resource.ImportStateResponse{State: tfsdk.State{Schema: schema}}
+			if diags := importState.State.Set(ctx, &gitOpsSyncModel{BackupPaths: types.ListNull(types.StringType)}); diags.HasError() {
+				t.Fatal(diags)
+			}
+			r.ImportState(ctx, resource.ImportStateRequest{ID: "0/sync-id"}, &importState)
+			if importState.Diagnostics.HasError() {
+				t.Fatal(importState.Diagnostics)
+			}
+			readValues = false
+			read = resource.ReadResponse{State: importState.State}
+			r.Read(ctx, resource.ReadRequest{State: importState.State}, &read)
+			if read.Diagnostics.HasError() {
+				t.Fatal(read.Diagnostics)
+			}
+			checkState(read.State, "", "")
+
+			model.EnvContent = types.StringUnknown()
+			model.PreDeployEnv = types.StringUnknown()
+			setPlan()
+			create = resource.CreateResponse{State: tfsdk.State{Schema: schema}}
+			r.Create(ctx, resource.CreateRequest{Plan: plan, Config: tfsdk.Config{Schema: schema, Raw: plan.Raw}}, &create)
+			if create.Diagnostics.HasError() {
+				t.Fatal(create.Diagnostics)
+			}
+			if _, ok := lastBody["envContent"]; ok {
+				t.Fatal("create sent an unknown env_content")
+			}
+			if _, ok := lastBody["preDeployEnv"]; ok {
+				t.Fatal("create sent an unknown pre_deploy_env")
+			}
+			fallback := ""
+			if applyResponse == "changed" {
+				fallback = "different"
+			}
+			checkState(create.State, fallback, fallback)
+		})
+	}
+}

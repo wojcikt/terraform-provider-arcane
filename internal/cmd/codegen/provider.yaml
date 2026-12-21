@@ -140,6 +140,7 @@ resources:
         mode: optional_computed
         description: "Environment variables merged over the repository's .env on deploy. Stored in Terraform state."
         sensitive: true
+        preserve_known: true
         read: string_ptr
         send: both
       - name: max_sync_files
@@ -177,6 +178,7 @@ resources:
         mode: optional_computed
         description: "Environment variables for the pre-deploy script. Stored in Terraform state."
         sensitive: true
+        preserve_known: true
         read: string_ptr
         send: both
       - name: pre_deploy_extra_mounts

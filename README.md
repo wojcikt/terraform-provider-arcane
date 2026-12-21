@@ -173,6 +173,10 @@ Defaults and replacement behavior are declared with `default` and `replace`.
 The client response type defaults to the resource or data source Go name and
 can be set with `response_type`.
 
+For sensitive optional/computed strings with a `string_ptr` read mapping and
+`send: both`, `preserve_known: true` retains known planned values after apply.
+It also retains the prior state when the API omits the field during refresh.
+
 Generated resources and data sources live under
 `internal/provider/<terraform-name>/`, such as `internal/provider/git_credential/`.
 A resource and data source with the same Terraform name share a package. Keep

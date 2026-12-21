@@ -190,9 +190,10 @@ func (m *gitOpsSyncModel) setRemote(remote client.GitOpsSync) {
 	if remote.RedeployPolicy != nil {
 		m.RedeployPolicy = types.StringValue(string(*remote.RedeployPolicy))
 	}
-	m.EnvContent = types.StringValue("")
 	if remote.EnvContent != nil {
 		m.EnvContent = types.StringValue(string(*remote.EnvContent))
+	} else if m.EnvContent.IsNull() || m.EnvContent.IsUnknown() {
+		m.EnvContent = types.StringValue("")
 	}
 	m.MaxSyncFiles = types.Int64Value(0)
 	if remote.MaxSyncFiles != nil {
@@ -214,9 +215,10 @@ func (m *gitOpsSyncModel) setRemote(remote client.GitOpsSync) {
 	if remote.PreDeployRunnerImage != nil {
 		m.PreDeployRunnerImage = types.StringValue(string(*remote.PreDeployRunnerImage))
 	}
-	m.PreDeployEnv = types.StringValue("")
 	if remote.PreDeployEnv != nil {
 		m.PreDeployEnv = types.StringValue(string(*remote.PreDeployEnv))
+	} else if m.PreDeployEnv.IsNull() || m.PreDeployEnv.IsUnknown() {
+		m.PreDeployEnv = types.StringValue("")
 	}
 	m.PreDeployExtraMounts = types.StringValue("")
 	if remote.PreDeployExtraMounts != nil {
@@ -414,7 +416,15 @@ func (r *gitOpsSyncResource) Create(ctx context.Context, req resource.CreateRequ
 		resp.Diagnostics.AddError("Create GitOps Sync", "Arcane did not return a successful response.")
 		return
 	}
+	plannedEnvContent := plan.EnvContent
+	plannedPreDeployEnv := plan.PreDeployEnv
 	plan.setRemote(result.JSON200.Data)
+	if !plannedEnvContent.IsUnknown() {
+		plan.EnvContent = plannedEnvContent
+	}
+	if !plannedPreDeployEnv.IsUnknown() {
+		plan.PreDeployEnv = plannedPreDeployEnv
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -730,7 +740,15 @@ func (r *gitOpsSyncResource) Update(ctx context.Context, req resource.UpdateRequ
 		resp.Diagnostics.AddError("Update GitOps Sync", "Arcane did not return a successful response.")
 		return
 	}
+	plannedEnvContent := plan.EnvContent
+	plannedPreDeployEnv := plan.PreDeployEnv
 	plan.setRemote(result.JSON200.Data)
+	if !plannedEnvContent.IsUnknown() {
+		plan.EnvContent = plannedEnvContent
+	}
+	if !plannedPreDeployEnv.IsUnknown() {
+		plan.PreDeployEnv = plannedPreDeployEnv
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
