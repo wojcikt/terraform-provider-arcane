@@ -72,6 +72,7 @@ resources:
       - name: id
         type: string
         mode: computed
+        use_state_for_unknown: true
         description: "Arcane repository ID."
         read: string_ptr
       - name: name
