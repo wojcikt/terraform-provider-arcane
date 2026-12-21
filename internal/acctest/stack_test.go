@@ -49,6 +49,7 @@ func startStack(t *testing.T) gitSSHKeys {
 func startGarage(t *testing.T, net *testcontainers.DockerNetwork) {
 	t.Helper()
 	store, err := garage.Run(context.Background(), "dxflrs/garage:v2.4.1",
+		testcontainers.WithReuseByName("arcane-acc-garage"),
 		garage.WithBucket("arcane-backups"),
 		garage.WithRegion("us-east-1"),
 		tcnetwork.WithNetwork([]string{"garage"}, net),
@@ -56,9 +57,6 @@ func startGarage(t *testing.T, net *testcontainers.DockerNetwork) {
 			c.PortBindings = loopbackBindings("3900/tcp")
 		}),
 	)
-	if store != nil {
-		testcontainers.CleanupContainer(t, store, testcontainers.StopTimeout(0))
-	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,15 +99,15 @@ func startArcane(t *testing.T) *testcontainers.DockerNetwork {
 	}
 	ctx := context.Background()
 	net, err := tcnetwork.New(ctx)
-	testcontainers.CleanupNetwork(t, net)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	socketVolume := "arcane-acc-" + strings.ToLower(rand.Text())
+	socketVolume := "arcane-acc-socket"
 	socketMount := testcontainers.VolumeMount(socketVolume, "/run/arcane-dind")
 
-	dind, err := testcontainers.Run(ctx, "docker:29.10.2-dind",
+	_, err = testcontainers.Run(ctx, "docker:29.10.2-dind",
+		testcontainers.WithReuseByName("arcane-acc-dind"),
 		tcnetwork.WithNetwork(nil, net),
 		testcontainers.WithEnv(map[string]string{"DOCKER_TLS_CERTDIR": ""}),
 		testcontainers.WithCmd("dockerd", "--host=unix:///run/arcane-dind/docker.sock"),
@@ -120,7 +118,6 @@ func startArcane(t *testing.T) *testcontainers.DockerNetwork {
 		}),
 		testcontainers.WithWaitStrategy(wait.ForExec([]string{"docker", "-H", "unix:///run/arcane-dind/docker.sock", "info"}).WithPollInterval(time.Second).WithStartupTimeout(3*time.Minute)),
 	)
-	testcontainers.CleanupContainer(t, dind, testcontainers.RemoveVolumes(socketVolume))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +125,7 @@ func startArcane(t *testing.T) *testcontainers.DockerNetwork {
 	const apiKey = "arc_test_local_git_0123456789abcdef0123456789abcdef"
 	socketMount.ReadOnly = true
 	arcane, err := testcontainers.Run(ctx, image,
+		testcontainers.WithReuseByName("arcane-acc-arcane"),
 		tcnetwork.WithNetwork(nil, net),
 		testcontainers.WithMounts(socketMount),
 		testcontainers.WithEnv(map[string]string{
@@ -140,7 +138,6 @@ func startArcane(t *testing.T) *testcontainers.DockerNetwork {
 		}),
 		testcontainers.WithWaitStrategy(wait.ForExec([]string{"./arcane", "health", "--timeout", "2s"}).WithPollInterval(time.Second).WithStartupTimeout(2*time.Minute)),
 	)
-	testcontainers.CleanupContainer(t, arcane)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,6 +154,7 @@ func startForgejo(t *testing.T, net *testcontainers.DockerNetwork, authorizedKey
 	t.Helper()
 	ctx := context.Background()
 	git, err := forgejo.Run(ctx, "codeberg.org/forgejo/forgejo:17.0.4",
+		testcontainers.WithReuseByName("arcane-acc-git"),
 		forgejo.WithAdminCredentials(localGitUsername, localGitPassword, "arcane-test@example.invalid"),
 		forgejo.WithConfig("server", "DOMAIN", "git"),
 		forgejo.WithConfig("server", "ROOT_URL", "http://git:3000/"),
@@ -166,9 +164,6 @@ func startForgejo(t *testing.T, net *testcontainers.DockerNetwork, authorizedKey
 			c.PortBindings = loopbackBindings("3000/tcp", "22/tcp")
 		}),
 	)
-	if git != nil {
-		testcontainers.CleanupContainer(t, git)
-	}
 	if err != nil {
 		t.Fatal(err)
 	}
