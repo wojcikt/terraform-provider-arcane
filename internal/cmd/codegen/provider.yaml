@@ -482,3 +482,92 @@ resources:
         mode: computed
         description: "Whether Arcane has a secret access key stored."
         read: bool_ptr
+
+data_sources:
+  git_credential:
+    response_type: GitCredential
+    description: "Looks up a Git credential by ID. Arcane returns credential metadata without the write-only secrets."
+    read: listGitCredentials
+    read_collection: true
+    attributes:
+      - {name: id, type: string, mode: required, read: string, description: "Arcane credential ID."}
+      - {name: name, type: string, mode: computed, read: string, description: "Credential name."}
+      - {name: host, type: string, mode: computed, read: string, description: "Git host, including the port when configured."}
+      - {name: auth_type, type: string, mode: computed, read: string, description: "Authentication type, `http` or `ssh`."}
+      - {name: repository_count, type: int64, mode: computed, read: int64, description: "Number of repositories using the credential."}
+  git_repository:
+    response_type: GitRepository
+    description: "Looks up an Arcane Git repository by ID."
+    read: getGitRepository
+    attributes:
+      - {name: id, type: string, mode: required, read: string_ptr, description: "Arcane repository ID."}
+      - {name: name, type: string, mode: computed, read: string_ptr, description: "Repository display name."}
+      - {name: url, type: string, mode: computed, read: string_ptr, description: "Git repository URL."}
+      - {name: description, type: string, mode: computed, read: nullable_string, description: "Repository description."}
+      - {name: git_provider, type: string, mode: computed, api: provider, read: string_ptr, description: "Forge used for repository web links."}
+      - {name: enabled, type: bool, mode: computed, read: bool_ptr, description: "Whether the repository is enabled."}
+      - {name: credential_id, type: string, mode: computed, read: nullable_id, description: "ID of the saved Git credential, if linked."}
+      - {name: auth_type, type: string, mode: computed, read: string_ptr, description: "Authentication type."}
+      - {name: username, type: string, mode: computed, read: string_ptr, description: "Username for inline HTTP authentication."}
+      - {name: ssh_host_key_verification, type: string, mode: computed, read: string_ptr, description: "SSH host key verification mode."}
+      - {name: commit_author_name, type: string, mode: computed, read: string_ptr, description: "Author name for commits pushed by Arcane."}
+      - {name: commit_author_email, type: string, mode: computed, read: string_ptr, description: "Author email for commits pushed by Arcane."}
+      - {name: has_token, type: bool, mode: computed, read: bool_ptr, description: "Whether Arcane has an inline token stored."}
+      - {name: has_ssh_key, type: bool, mode: computed, read: bool_ptr, description: "Whether Arcane has an inline SSH key stored."}
+  backup_s3_destination:
+    response_type: S3Destination
+    description: "Looks up an Arcane S3 backup destination by ID. The secret access key is not returned."
+    read: get-s3-destination
+    attributes:
+      - {name: id, type: string, mode: required, read: string_ptr, description: "Arcane S3 destination ID."}
+      - {name: name, type: string, mode: computed, read: string_ptr, description: "Destination display name."}
+      - {name: endpoint, type: string, mode: computed, read: string_ptr, description: "S3-compatible host and optional port, or empty for AWS S3."}
+      - {name: bucket, type: string, mode: computed, read: string_ptr, description: "Bucket used for backups."}
+      - {name: region, type: string, mode: computed, read: string_ptr, description: "Bucket region."}
+      - {name: access_key_id, type: string, mode: computed, read: string_ptr, description: "S3 access key ID."}
+      - {name: prefix, type: string, mode: computed, read: string_ptr, description: "Key prefix for backups."}
+      - {name: use_ssl, type: bool, mode: computed, read: bool_ptr, description: "Whether HTTPS is used for a custom endpoint."}
+      - {name: force_path_style, type: bool, mode: computed, read: bool_ptr, description: "Whether the bucket is placed in the URL path."}
+      - {name: secret_configured, type: bool, mode: computed, read: bool_ptr, description: "Whether Arcane has a secret access key stored."}
+  gitops_sync:
+    response_type: GitOpsSync
+    description: "Looks up an Arcane GitOps sync by environment ID and sync ID."
+    scope: environment_id
+    read: getGitOpsSync
+    attributes:
+      - {name: id, type: string, mode: required, read: string_ptr, description: "Arcane GitOps sync ID."}
+      - {name: environment_id, type: string, mode: required, description: "ID of the environment containing the sync."}
+      - {name: name, type: string, mode: computed, read: string_ptr, description: "Sync display name."}
+      - {name: repository_id, type: string, mode: computed, read: string_ptr, description: "ID of the Git repository."}
+      - {name: branch, type: string, mode: computed, read: string_ptr, description: "Git branch to sync."}
+      - {name: mode, type: string, mode: computed, read: string_ptr, description: "Sync direction."}
+      - {name: target_type, type: string, mode: computed, read: string_ptr, description: "Target type, `project` or `swarm_stack`."}
+      - {name: compose_path, type: string, mode: computed, read: string_ptr, description: "Compose file path in the repository."}
+      - {name: compose_override_path, type: string, mode: computed, read: string_ptr, description: "Compose override file path."}
+      - {name: project_id, type: string, mode: computed, read: nullable_string, description: "ID of the associated project, if any."}
+      - {name: project_name, type: string, mode: computed, read: string_ptr, description: "Name of the project or stack."}
+      - {name: backup_directory, type: string, mode: computed, read: string_ptr, description: "Repository directory for backed up project files."}
+      - {name: backup_paths, type: string_list, mode: computed, read: nullable_string_list, description: "Project-relative files and directories included in a backup."}
+      - {name: commit_message, type: string, mode: computed, read: string_ptr, description: "Commit subject for backup and bidirectional modes."}
+      - {name: auto_sync, type: bool, mode: computed, read: bool_ptr, description: "Whether the sync runs automatically."}
+      - {name: sync_interval, type: int64, mode: computed, read: int64_ptr, description: "Minutes between automatic syncs."}
+      - {name: sync_directory, type: bool, mode: computed, read: bool_ptr, description: "Whether the Compose file's directory is copied."}
+      - {name: backup_on_save, type: bool, mode: computed, read: bool_ptr, description: "Whether project changes are pushed on save."}
+      - {name: pull_image_after_sync, type: bool, mode: computed, read: bool_ptr, description: "Whether images are pulled after a sync that changed files."}
+      - {name: redeploy_policy, type: string, mode: computed, read: string_ptr, description: "Redeploy policy."}
+      - {name: env_content, type: string, mode: computed, read: string_ptr, sensitive: true, description: "Environment variables merged over the repository's .env. Stored in Terraform state."}
+      - {name: max_sync_files, type: int64, mode: computed, read: int64_ptr, description: "Maximum number of files copied, or zero for unlimited."}
+      - {name: max_sync_total_size, type: int64, mode: computed, read: int64_ptr, description: "Maximum total bytes copied, or zero for unlimited."}
+      - {name: max_sync_binary_size, type: int64, mode: computed, read: int64_ptr, description: "Maximum binary file size in bytes, or zero for unlimited."}
+      - {name: pre_deploy_script_path, type: string, mode: computed, read: string_ptr, description: "Project-relative pre-deploy script path."}
+      - {name: pre_deploy_runner_image, type: string, mode: computed, read: string_ptr, description: "Image for the pre-deploy runner."}
+      - {name: pre_deploy_env, type: string, mode: computed, read: string_ptr, sensitive: true, description: "Pre-deploy script environment variables. Stored in Terraform state."}
+      - {name: pre_deploy_extra_mounts, type: string, mode: computed, read: string_ptr, description: "Extra pre-deploy runner bind mounts."}
+      - {name: pre_deploy_network_mode, type: string, mode: computed, read: string_ptr, description: "Pre-deploy runner network mode."}
+      - {name: pre_deploy_timeout_sec, type: int64, mode: computed, read: int64_ptr, description: "Pre-deploy script timeout in seconds."}
+      - {name: last_sync_status, type: string, mode: computed, read: string_ptr, description: "Status of the last sync."}
+      - {name: last_sync_commit, type: string, mode: computed, read: string_ptr, description: "Commit of the last sync."}
+      - {name: last_sync_error, type: string, mode: computed, read: string_ptr, sensitive: true, description: "Error reported for the last sync, if any."}
+      - {name: backup_state, type: string, mode: computed, read: string_ptr, description: "Current Git backup state."}
+      - {name: backup_failure_reason, type: string, mode: computed, read: string_ptr, sensitive: true, description: "Reason for the most recent backup failure, if any."}
+      - {name: backup_pending, type: bool, mode: computed, read: bool_ptr, description: "Whether a Git backup is pending."}

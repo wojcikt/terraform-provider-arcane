@@ -23,11 +23,17 @@ func testBackupS3Destination(t *testing.T) {
 		CheckDestroy:             (Settings{api: api}).CheckDestroy,
 		Steps: []resource.TestStep{
 			{
-				Config: backupS3DestinationConfig("garage:3900", "test", "backups", 1, true),
+				Config: backupS3DestinationConfig("garage:3900", "test", "backups", 1, true) + `
+data "arcane_backup_s3_destination" "existing" {
+  id = arcane_backup_s3_destination.test.id
+}
+`,
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet(address, "id"),
 					resource.TestCheckResourceAttr(address, "bucket", "arcane-backups"),
 					resource.TestCheckResourceAttr(address, "secret_configured", "true"),
+					resource.TestCheckResourceAttrPair("data.arcane_backup_s3_destination.existing", "bucket", address, "bucket"),
+					resource.TestCheckResourceAttrPair("data.arcane_backup_s3_destination.existing", "secret_configured", address, "secret_configured"),
 					resource.TestCheckNoResourceAttr(address, "secret_access_key_wo"),
 				),
 			},

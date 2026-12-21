@@ -65,15 +65,43 @@ func (d *{{.Variable}}DataSource) Read(ctx context.Context, req datasource.ReadR
     var data {{.Variable}}DataSourceModel
     resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
     if resp.Diagnostics.HasError() { return }
-    result, err := d.client.{{method .Operations.Read}}WithResponse(ctx, data.ID.ValueString())
+    if data.ID.IsNull() || data.ID.IsUnknown() || data.ID.ValueString() == "" {
+        resp.Diagnostics.AddError("Read {{.Label}}", "A non-empty id is required.")
+        return
+    }
+    {{if .Scope.Name}}if data.{{.Scope.Go}}.IsNull() || data.{{.Scope.Go}}.IsUnknown() || data.{{.Scope.Go}}.ValueString() == "" {
+        resp.Diagnostics.AddError("Read {{.Label}}", "A non-empty {{.Scope.Name}} is required.")
+        return
+    }{{end}}
+    {{if .Operations.ReadCollection}}
+    result, err := d.client.{{method .Operations.Read}}WithResponse(ctx)
+    if err = shared.CheckAPIResponse("list {{.Label}}", result, err); err != nil {
+        resp.Diagnostics.AddError("Read {{.Label}}", err.Error())
+        return
+    }
+    if result.JSON200 == nil || !result.JSON200.Success {
+        resp.Diagnostics.AddError("Read {{.Label}}", "Arcane did not return a successful list response.")
+        return
+    }
+    for _, item := range result.JSON200.Data.GetOrEmpty() {
+        if {{matchesID .ID "item" "data.ID.ValueString()"}} {
+            data.setRemote(item)
+            resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+            return
+        }
+    }
+    resp.Diagnostics.AddError("Read {{.Label}}", fmt.Sprintf("No {{.Label}} found with ID %q.", data.ID.ValueString()))
+    {{else}}
+    result, err := d.client.{{method .Operations.Read}}WithResponse(ctx, {{if .Scope.Name}}data.{{.Scope.Go}}.ValueString(), {{end}}data.ID.ValueString())
     if err = shared.CheckAPIResponse("read {{.Label}}", result, err); err != nil {
         resp.Diagnostics.AddError("Read {{.Label}}", err.Error())
         return
     }
-    if result.JSON200 == nil || {{if .ReadEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .ReadEnvelope)}} {
+    if result.JSON200 == nil || {{if .ReadEnvelope}}!result.JSON200.Success || {{end}}!({{matchesID .ID (responseData .ReadEnvelope) "data.ID.ValueString()"}}) {
         resp.Diagnostics.AddError("Read {{.Label}}", "Arcane did not return a successful response.")
         return
     }
     data.setRemote({{responseData .ReadEnvelope}})
     resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+    {{end}}
 }

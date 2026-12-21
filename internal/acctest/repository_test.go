@@ -81,8 +81,15 @@ func testGitRepository(t *testing.T, transport string, keys gitSSHKeys) {
 			),
 		},
 		{
-			Config: gitRepositoryAcceptanceConfig(settings, settings.CanLinkCredential, 1, "acceptance step 1"),
-			Check:  resource.ComposeTestCheckFunc(checks...),
+			Config: gitRepositoryAcceptanceConfig(settings, settings.CanLinkCredential, 1, "acceptance step 1") + `
+data "arcane_git_repository" "existing" {
+  id = arcane_git_repository.test.id
+}
+`,
+			Check: resource.ComposeTestCheckFunc(append(checks,
+				resource.TestCheckResourceAttrPair("data.arcane_git_repository.existing", "url", address, "url"),
+				resource.TestCheckResourceAttrPair("data.arcane_git_repository.existing", "auth_type", address, "auth_type"),
+			)...),
 		},
 		{
 			ResourceName: address, ImportState: true, ImportStateVerify: true,

@@ -23,6 +23,10 @@ resource "arcane_gitops_sync" "test" {
   sync_interval   = %d
   redeploy_policy = "never"
 }
+data "arcane_gitops_sync" "existing" {
+  environment_id = arcane_gitops_sync.test.environment_id
+  id             = arcane_gitops_sync.test.id
+}
 `, name, interval)
 	}
 	importID := func(state *terraform.State) (string, error) {
@@ -45,6 +49,8 @@ resource "arcane_gitops_sync" "test" {
 					resource.TestCheckResourceAttr(address, "sync_interval", "5"),
 					resource.TestCheckResourceAttr(address, "last_sync_status", "success"),
 					resource.TestCheckResourceAttrSet(address, "last_sync_commit"),
+					resource.TestCheckResourceAttrPair("data.arcane_gitops_sync.existing", "branch", address, "branch"),
+					resource.TestCheckResourceAttrPair("data.arcane_gitops_sync.existing", "environment_id", address, "environment_id"),
 				),
 			},
 			{

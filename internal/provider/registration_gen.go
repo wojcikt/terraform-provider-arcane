@@ -21,5 +21,10 @@ func generatedResources() []func() resource.Resource {
 }
 
 func generatedDataSources() []func() datasource.DataSource {
-	return nil
+	return []func() datasource.DataSource{
+		backup_s3_destination.NewBackupS3DestinationDataSource,
+		git_credential.NewGitCredentialDataSource,
+		git_repository.NewGitRepositoryDataSource,
+		gitops_sync.NewGitOpsSyncDataSource,
+	}
 }

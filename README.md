@@ -128,6 +128,15 @@ ID-based reads. A resource can declare a required, replacement-only `scope`
 attribute for APIs that use an additional path parameter. Scoped resources
 import using `scope-value/id`.
 
+## Data sources
+
+The `arcane_git_repository`, `arcane_git_credential`, and
+`arcane_backup_s3_destination` data sources look up existing objects by
+`id`. The `arcane_gitops_sync` data source also requires `environment_id`.
+Git credentials are selected by ID from the credential list. Write-only
+secrets are excluded from these lookups. Sensitive GitOps values can be
+stored in Terraform state.
+
 ## Git acceptance tests
 
 Run the Git acceptance suite with
