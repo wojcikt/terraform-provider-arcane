@@ -157,6 +157,66 @@ func (e GitRepositorySshHostKeyVerification) Valid() bool {
 	}
 }
 
+// Defines values for SettingStateLockReason.
+const (
+	SettingStateLockReasonEnv      SettingStateLockReason = "env"
+	SettingStateLockReasonReadOnly SettingStateLockReason = "readOnly"
+)
+
+// Valid indicates whether the value is a known member of the SettingStateLockReason enum.
+func (e SettingStateLockReason) Valid() bool {
+	switch e {
+	case SettingStateLockReasonEnv:
+		return true
+	case SettingStateLockReasonReadOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SettingStateScope.
+const (
+	Authentication SettingStateScope = "authentication"
+	Environment    SettingStateScope = "environment"
+	Manager        SettingStateScope = "manager"
+)
+
+// Valid indicates whether the value is a known member of the SettingStateScope enum.
+func (e SettingStateScope) Valid() bool {
+	switch e {
+	case Authentication:
+		return true
+	case Environment:
+		return true
+	case Manager:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SettingStateSource.
+const (
+	SettingStateSourceDb      SettingStateSource = "db"
+	SettingStateSourceDefault SettingStateSource = "default"
+	SettingStateSourceEnv     SettingStateSource = "env"
+)
+
+// Valid indicates whether the value is a known member of the SettingStateSource enum.
+func (e SettingStateSource) Valid() bool {
+	switch e {
+	case SettingStateSourceDb:
+		return true
+	case SettingStateSourceDefault:
+		return true
+	case SettingStateSourceEnv:
+		return true
+	default:
+		return false
+	}
+}
+
 // ApiResponseGitCredential defines model for ApiResponseGitCredential.
 type ApiResponseGitCredential struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -463,6 +523,15 @@ type EnvironmentDataMessageResponse struct {
 type EnvironmentDataS3Destination struct {
 	// Data Data reported by the environment
 	Data S3Destination `json:"data"`
+
+	// Environment Environment the data came from
+	Environment EnvironmentRef `json:"environment"`
+}
+
+// EnvironmentDataSettingsSnapshot defines model for EnvironmentDataSettingsSnapshot.
+type EnvironmentDataSettingsSnapshot struct {
+	// Data Data reported by the environment
+	Data SettingsSnapshot `json:"data"`
 
 	// Environment Environment the data came from
 	Environment EnvironmentRef `json:"environment"`
@@ -881,6 +950,56 @@ type S3Destination struct {
 	UseSsl *bool `json:"useSsl,omitempty"`
 }
 
+// SettingState defines model for SettingState.
+type SettingState struct {
+	Default    string                  `json:"default"`
+	EnvName    string                  `json:"envName"`
+	Key        string                  `json:"key"`
+	LockReason *SettingStateLockReason `json:"lockReason,omitempty"`
+	Locked     bool                    `json:"locked"`
+	Scope      SettingStateScope       `json:"scope"`
+	Sensitive  bool                    `json:"sensitive"`
+	Source     SettingStateSource      `json:"source"`
+	Type       string                  `json:"type"`
+	Value      string                  `json:"value"`
+}
+
+// SettingStateLockReason defines model for SettingState.LockReason.
+type SettingStateLockReason string
+
+// SettingStateScope defines model for SettingState.Scope.
+type SettingStateScope string
+
+// SettingStateSource defines model for SettingState.Source.
+type SettingStateSource string
+
+// SettingsRuntime defines model for SettingsRuntime.
+type SettingsRuntime struct {
+	AgentMTLSManagerCAAvailable *bool   `json:"agentMTLSManagerCAAvailable,omitempty"`
+	BackupVolumeName            *string `json:"backupVolumeName,omitempty"`
+	DepotConfigured             *bool   `json:"depotConfigured,omitempty"`
+	FrontendLogsEnabled         bool    `json:"frontendLogsEnabled"`
+	FrontendMetricsEnabled      bool    `json:"frontendMetricsEnabled"`
+	FrontendTracingEnabled      bool    `json:"frontendTracingEnabled"`
+}
+
+// SettingsSnapshot defines model for SettingsSnapshot.
+type SettingsSnapshot struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: http://localhost:/api/schemas/SettingsSnapshot.json
+	Schema *string `json:"$schema,omitempty"`
+
+	// Environments Per-environment settings behind a multi-environment response
+	Environments nullable.Nullable[[]EnvironmentDataSettingsSnapshot] `json:"environments,omitempty"`
+
+	// FailedEnvironments Environments whose results are missing from a multi-environment response
+	FailedEnvironments nullable.Nullable[[]EnvironmentFailure] `json:"failedEnvironments,omitempty"`
+	ReadOnly           bool                                    `json:"readOnly"`
+	Runtime            SettingsRuntime                         `json:"runtime"`
+	Settings           nullable.Nullable[[]SettingState]       `json:"settings"`
+}
+
 // ListContainersParams defines parameters for ListContainers.
 type ListContainersParams struct {
 	// Search Search query
@@ -926,6 +1045,9 @@ type DeleteGitOpsSyncParams struct {
 	RemoveStack *bool `form:"removeStack,omitempty" json:"removeStack,omitempty"`
 }
 
+// UpdateEnvironmentSettingsJSONBody defines body for UpdateEnvironmentSettings for application/json ContentType.
+type UpdateEnvironmentSettingsJSONBody map[string]string
+
 // ListS3DestinationsParams defines parameters for ListS3Destinations.
 type ListS3DestinationsParams struct {
 	// Search Search query
@@ -955,6 +1077,9 @@ type CreateGitOpsSyncJSONRequestBody = GitOpsSync
 
 // UpdateGitOpsSyncJSONRequestBody defines body for UpdateGitOpsSync for application/json ContentType.
 type UpdateGitOpsSyncJSONRequestBody = GitOpsSync
+
+// UpdateEnvironmentSettingsJSONRequestBody defines body for UpdateEnvironmentSettings for application/json ContentType.
+type UpdateEnvironmentSettingsJSONRequestBody UpdateEnvironmentSettingsJSONBody
 
 // CreateS3DestinationJSONRequestBody defines body for CreateS3Destination for application/json ContentType.
 type CreateS3DestinationJSONRequestBody = S3Destination
@@ -1104,6 +1229,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
 	UpdateGitOpsSync(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetEnvironmentSettings Get environment settings
+	//
+	// Get the environment-scoped settings for an environment.
+	//
+	// Corresponds with GET /agents/{id}/settings (the `GetEnvironmentSettings` operationId).
+	GetEnvironmentSettings(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateEnvironmentSettingsWithBody Update environment settings
+	//
+	// Update the environment-scoped settings for an environment. App-wide and authentication settings are rejected
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /agents/{id}/settings (the `UpdateEnvironmentSettings` operationId).
+	UpdateEnvironmentSettingsWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateEnvironmentSettings Update environment settings
+	//
+	// Update the environment-scoped settings for an environment. App-wide and authentication settings are rejected
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /agents/{id}/settings (the `UpdateEnvironmentSettings` operationId).
+	UpdateEnvironmentSettings(ctx context.Context, id string, body UpdateEnvironmentSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListS3Destinations List S3 destinations
 	//
@@ -1375,6 +1525,61 @@ func (c *Client) UpdateGitOpsSyncWithBody(ctx context.Context, id string, syncId
 // Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
 func (c *Client) UpdateGitOpsSync(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateGitOpsSyncRequest(c.Server, id, syncId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetEnvironmentSettings Get environment settings
+//
+// Get the environment-scoped settings for an environment.
+//
+// Corresponds with GET /agents/{id}/settings (the `GetEnvironmentSettings` operationId).
+func (c *Client) GetEnvironmentSettings(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEnvironmentSettingsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateEnvironmentSettingsWithBody Update environment settings
+//
+// Update the environment-scoped settings for an environment. App-wide and authentication settings are rejected
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /agents/{id}/settings (the `UpdateEnvironmentSettings` operationId).
+func (c *Client) UpdateEnvironmentSettingsWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateEnvironmentSettingsRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateEnvironmentSettings Update environment settings
+//
+// Update the environment-scoped settings for an environment. App-wide and authentication settings are rejected
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /agents/{id}/settings (the `UpdateEnvironmentSettings` operationId).
+func (c *Client) UpdateEnvironmentSettings(ctx context.Context, id string, body UpdateEnvironmentSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateEnvironmentSettingsRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2140,6 +2345,87 @@ func NewUpdateGitOpsSyncRequestWithBody(server string, id string, syncId string,
 	return req, nil
 }
 
+// NewGetEnvironmentSettingsRequest constructs an http.Request for the GetEnvironmentSettings method
+func NewGetEnvironmentSettingsRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agents/" + pathParam0 + "/settings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateEnvironmentSettingsRequest calls the generic UpdateEnvironmentSettings builder with application/json body
+func NewUpdateEnvironmentSettingsRequest(server string, id string, body UpdateEnvironmentSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateEnvironmentSettingsRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateEnvironmentSettingsRequestWithBody constructs an http.Request for the UpdateEnvironmentSettings method, with any body, and a specified content type
+func NewUpdateEnvironmentSettingsRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agents/" + pathParam0 + "/settings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListS3DestinationsRequest constructs an http.Request for the ListS3Destinations method
 func NewListS3DestinationsRequest(server string, params *ListS3DestinationsParams) (*http.Request, error) {
 	var err error
@@ -2861,6 +3147,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
 	UpdateGitOpsSyncWithResponse(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGitOpsSyncResponse, error)
 
+	// GetEnvironmentSettingsWithResponse Get environment settings
+	//
+	// Get the environment-scoped settings for an environment.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /agents/{id}/settings (the `GetEnvironmentSettings` operationId).
+	GetEnvironmentSettingsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetEnvironmentSettingsResponse, error)
+
+	// UpdateEnvironmentSettingsWithBodyWithResponse Update environment settings
+	//
+	// Update the environment-scoped settings for an environment. App-wide and authentication settings are rejected
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /agents/{id}/settings (the `UpdateEnvironmentSettings` operationId).
+	UpdateEnvironmentSettingsWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateEnvironmentSettingsResponse, error)
+
+	// UpdateEnvironmentSettingsWithResponse Update environment settings
+	//
+	// Update the environment-scoped settings for an environment. App-wide and authentication settings are rejected
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /agents/{id}/settings (the `UpdateEnvironmentSettings` operationId).
+	UpdateEnvironmentSettingsWithResponse(ctx context.Context, id string, body UpdateEnvironmentSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateEnvironmentSettingsResponse, error)
+
 	// ListS3DestinationsWithResponse List S3 destinations
 	//
 	// List saved S3-compatible backup destinations with search, sorting, and pagination
@@ -3264,6 +3577,102 @@ func (r UpdateGitOpsSyncResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateGitOpsSyncResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetEnvironmentSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SettingsSnapshot
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetEnvironmentSettingsResponse) GetJSON200() *SettingsSnapshot {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetEnvironmentSettingsResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetEnvironmentSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetEnvironmentSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetEnvironmentSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetEnvironmentSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateEnvironmentSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SettingsSnapshot
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateEnvironmentSettingsResponse) GetJSON200() *SettingsSnapshot {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r UpdateEnvironmentSettingsResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateEnvironmentSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateEnvironmentSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateEnvironmentSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateEnvironmentSettingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -4047,6 +4456,51 @@ func (c *ClientWithResponses) UpdateGitOpsSyncWithResponse(ctx context.Context, 
 	return ParseUpdateGitOpsSyncResponse(rsp)
 }
 
+// GetEnvironmentSettingsWithResponse Get environment settings
+//
+// Get the environment-scoped settings for an environment.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /agents/{id}/settings (the `GetEnvironmentSettings` operationId).
+func (c *ClientWithResponses) GetEnvironmentSettingsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetEnvironmentSettingsResponse, error) {
+	rsp, err := c.GetEnvironmentSettings(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetEnvironmentSettingsResponse(rsp)
+}
+
+// UpdateEnvironmentSettingsWithBodyWithResponse Update environment settings
+//
+// Update the environment-scoped settings for an environment. App-wide and authentication settings are rejected
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /agents/{id}/settings (the `UpdateEnvironmentSettings` operationId).
+func (c *ClientWithResponses) UpdateEnvironmentSettingsWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateEnvironmentSettingsResponse, error) {
+	rsp, err := c.UpdateEnvironmentSettingsWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateEnvironmentSettingsResponse(rsp)
+}
+
+// UpdateEnvironmentSettingsWithResponse Update environment settings
+//
+// Update the environment-scoped settings for an environment. App-wide and authentication settings are rejected
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /agents/{id}/settings (the `UpdateEnvironmentSettings` operationId).
+func (c *ClientWithResponses) UpdateEnvironmentSettingsWithResponse(ctx context.Context, id string, body UpdateEnvironmentSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateEnvironmentSettingsResponse, error) {
+	rsp, err := c.UpdateEnvironmentSettings(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateEnvironmentSettingsResponse(rsp)
+}
+
 // ListS3DestinationsWithResponse List S3 destinations
 //
 // # List saved S3-compatible backup destinations with search, sorting, and pagination
@@ -4483,6 +4937,72 @@ func ParseUpdateGitOpsSyncResponse(rsp *http.Response) (*UpdateGitOpsSyncRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ApiResponseGitOpsSync
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetEnvironmentSettingsResponse parses an HTTP response from a GetEnvironmentSettingsWithResponse call
+func ParseGetEnvironmentSettingsResponse(rsp *http.Response) (*GetEnvironmentSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetEnvironmentSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SettingsSnapshot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateEnvironmentSettingsResponse parses an HTTP response from a UpdateEnvironmentSettingsWithResponse call
+func ParseUpdateEnvironmentSettingsResponse(rsp *http.Response) (*UpdateEnvironmentSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateEnvironmentSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SettingsSnapshot
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

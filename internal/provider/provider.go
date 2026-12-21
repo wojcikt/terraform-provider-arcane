@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/wojcikt/terraform-provider-arcane/internal/client"
+	"github.com/wojcikt/terraform-provider-arcane/internal/provider/environment_settings"
 )
 
 const (
@@ -141,7 +142,7 @@ func (p *ArcaneProvider) Configure(ctx context.Context, req provider.ConfigureRe
 
 // Resources returns the resources implemented by the provider.
 func (p *ArcaneProvider) Resources(_ context.Context) []func() resource.Resource {
-	return generatedResources()
+	return append(generatedResources(), environment_settings.NewResource)
 }
 
 // DataSources returns the data sources implemented by the provider.
