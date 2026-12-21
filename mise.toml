@@ -38,7 +38,6 @@ run = "go test -race -v ./..."
 
 [tasks."test:acc"]
 description = "Run acceptance tests with Testcontainers"
-depends = ["generate"]
 run = "TF_ACC=1 go test -v -count=1 ./internal/acctest -timeout 20m"
 
 [tasks.build]
