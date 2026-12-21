@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/wojcikt/terraform-provider-arcane/internal/client"
+	"github.com/wojcikt/terraform-provider-arcane/internal/provider/shared"
 )
 
 type secretDataSource struct {
@@ -46,15 +47,7 @@ func (d *secretDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 }
 
 func (d *secretDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if req.ProviderData == nil {
-		return
-	}
-	api, ok := req.ProviderData.(*client.ClientWithResponses)
-	if !ok {
-		resp.Diagnostics.AddError("Unexpected Provider Data", fmt.Sprintf("Expected an Arcane API client, got %T.", req.ProviderData))
-		return
-	}
-	d.client = api
+	d.client = shared.ConfigureDataSourceClient(req, resp)
 }
 
 func (m dataSourceModel) selector() (string, string, error) {

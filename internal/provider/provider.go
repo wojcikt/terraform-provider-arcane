@@ -12,7 +12,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/wojcikt/terraform-provider-arcane/internal/client"
+	"github.com/wojcikt/terraform-provider-arcane/internal/provider/backup_s3_destination"
 	"github.com/wojcikt/terraform-provider-arcane/internal/provider/environment_settings"
+	"github.com/wojcikt/terraform-provider-arcane/internal/provider/git_credential"
+	"github.com/wojcikt/terraform-provider-arcane/internal/provider/git_repository"
+	"github.com/wojcikt/terraform-provider-arcane/internal/provider/gitops_sync"
 	"github.com/wojcikt/terraform-provider-arcane/internal/provider/secret"
 )
 
@@ -143,10 +147,23 @@ func (p *ArcaneProvider) Configure(ctx context.Context, req provider.ConfigureRe
 
 // Resources returns the resources implemented by the provider.
 func (p *ArcaneProvider) Resources(_ context.Context) []func() resource.Resource {
-	return append(generatedResources(), environment_settings.NewResource, secret.NewResource)
+	return []func() resource.Resource{
+		backup_s3_destination.NewBackupS3DestinationResource,
+		git_credential.NewGitCredentialResource,
+		git_repository.NewGitRepositoryResource,
+		gitops_sync.NewGitOpsSyncResource,
+		environment_settings.NewResource,
+		secret.NewResource,
+	}
 }
 
 // DataSources returns the data sources implemented by the provider.
 func (p *ArcaneProvider) DataSources(_ context.Context) []func() datasource.DataSource {
-	return append(generatedDataSources(), secret.NewDataSource)
+	return []func() datasource.DataSource{
+		backup_s3_destination.NewBackupS3DestinationDataSource,
+		git_credential.NewGitCredentialDataSource,
+		git_repository.NewGitRepositoryDataSource,
+		gitops_sync.NewGitOpsSyncDataSource,
+		secret.NewDataSource,
+	}
 }

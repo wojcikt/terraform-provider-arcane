@@ -12,7 +12,7 @@ goreleaser = "2"
 terraform = "1.17.3"
 
 [tasks.generate]
-description = "Generate the Go client and Terraform bindings from the checked-in spec"
+description = "Generate the Go client from the checked-in spec"
 run = "go generate ./..."
 
 [tasks.docs]

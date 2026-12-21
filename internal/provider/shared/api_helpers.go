@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/oapi-codegen/nullable"
@@ -13,12 +15,20 @@ import (
 )
 
 func ConfigureAPIClient(req resource.ConfigureRequest, resp *resource.ConfigureResponse) *client.ClientWithResponses {
-	if req.ProviderData == nil {
+	return configureAPIClient(req.ProviderData, &resp.Diagnostics)
+}
+
+func ConfigureDataSourceClient(req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) *client.ClientWithResponses {
+	return configureAPIClient(req.ProviderData, &resp.Diagnostics)
+}
+
+func configureAPIClient(data any, diagnostics *diag.Diagnostics) *client.ClientWithResponses {
+	if data == nil {
 		return nil
 	}
-	apiClient, ok := req.ProviderData.(*client.ClientWithResponses)
+	apiClient, ok := data.(*client.ClientWithResponses)
 	if !ok {
-		resp.Diagnostics.AddError("Unexpected Provider Data", fmt.Sprintf("Expected an Arcane API client, got %T.", req.ProviderData))
+		diagnostics.AddError("Unexpected Provider Data", fmt.Sprintf("Expected an Arcane API client, got %T.", data))
 	}
 	return apiClient
 }

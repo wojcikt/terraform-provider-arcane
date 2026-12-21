@@ -2,14 +2,44 @@ package provider
 
 import (
 	"context"
+	"slices"
+	"sort"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/wojcikt/terraform-provider-arcane/internal/client"
 )
+
+func TestRegisteredTypes(t *testing.T) {
+	ctx := context.Background()
+	p := New("test")()
+	var resources, sources []string
+	for _, factory := range p.Resources(ctx) {
+		var resp resource.MetadataResponse
+		factory().Metadata(ctx, resource.MetadataRequest{ProviderTypeName: "arcane"}, &resp)
+		resources = append(resources, resp.TypeName)
+	}
+	for _, factory := range p.DataSources(ctx) {
+		var resp datasource.MetadataResponse
+		factory().Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: "arcane"}, &resp)
+		sources = append(sources, resp.TypeName)
+	}
+	sort.Strings(resources)
+	sort.Strings(sources)
+	wantResources := []string{"arcane_backup_s3_destination", "arcane_environment_settings", "arcane_git_credential", "arcane_git_repository", "arcane_gitops_sync", "arcane_secret"}
+	wantSources := []string{"arcane_backup_s3_destination", "arcane_git_credential", "arcane_git_repository", "arcane_gitops_sync", "arcane_secret"}
+	if !slices.Equal(resources, wantResources) {
+		t.Errorf("resources = %v, want %v", resources, wantResources)
+	}
+	if !slices.Equal(sources, wantSources) {
+		t.Errorf("data sources = %v, want %v", sources, wantSources)
+	}
+}
 
 func TestProviderMetadata(t *testing.T) {
 	t.Parallel()
