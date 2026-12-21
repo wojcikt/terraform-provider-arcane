@@ -117,13 +117,16 @@ Generated resources and data sources live under
 `internal/provider/<terraform-name>/`, such as `internal/provider/git_credential/`.
 A resource and data source with the same Terraform name share a package. Keep
 their handwritten hooks and unit tests in that package. Provider registration is generated in
-`internal/provider/registration_gen.go`.
+`internal/provider/registration_gen.go`. The generator uses `goimports` to
+remove unused imports and format generated files.
 
 Authentication and other API-specific behavior remain in handwritten hooks
 under `internal/provider`. Write-only values are supplied through these hooks
-and cleared from state. The generator currently supports scalar string, bool,
-and int64 attributes, CRUD operations with an HTTP 200 success envelope, and
-ID-based reads.
+and cleared from state. The generator supports string, bool, int64, and string
+list attributes, CRUD operations with an HTTP 200 success envelope, and
+ID-based reads. A resource can declare a required, replacement-only `scope`
+attribute for APIs that use an additional path parameter. Scoped resources
+import using `scope-value/id`.
 
 ## Git acceptance tests
 

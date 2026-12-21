@@ -1,5 +1,234 @@
 # Terraform behavior and API mappings for the Arcane provider.
 resources:
+  gitops_sync:
+    description: "Manages an Arcane GitOps sync in an environment. Creating or updating a sync can deploy a project or write to the Git repository, depending on its mode. Arcane can attempt an initial sync even when `auto_sync` is disabled. Check `last_sync_status` and `last_sync_error` for its result. Import using `environment_id/id`."
+    scope: environment_id
+    operations:
+      create: createGitOpsSync
+      read: getGitOpsSync
+      update: updateGitOpsSync
+      delete: deleteGitOpsSync
+    request_hook: prepareRequest
+    attributes:
+      - name: id
+        type: string
+        mode: computed
+        description: "Arcane GitOps sync ID."
+        read: string_ptr
+      - name: environment_id
+        type: string
+        mode: required
+        description: "ID of the environment containing the sync. Changing it replaces the sync."
+        read: string_ptr
+        replace: true
+      - name: name
+        type: string
+        mode: required
+        description: "Display name of the sync."
+        read: string_ptr
+        send: both
+      - name: repository_id
+        type: string
+        mode: required
+        description: "ID of the Git repository to sync with."
+        read: string_ptr
+        send: both
+      - name: branch
+        type: string
+        mode: required
+        description: "Git branch to sync."
+        read: string_ptr
+        send: both
+      - name: mode
+        type: string
+        mode: optional_computed
+        description: "Sync direction, `deploy`, `backup`, or `bidirectional`. Changing it replaces the sync."
+        read: string_ptr
+        send: create
+        default: deploy
+        replace: true
+      - name: target_type
+        type: string
+        mode: optional_computed
+        description: "Target type, `project` or `swarm_stack`. Swarm stacks support deploy mode only. Changing it replaces the sync."
+        read: string_ptr
+        send: create
+        default: project
+        replace: true
+      - name: compose_path
+        type: string
+        mode: optional_computed
+        description: "Compose file path in the repository. Required for deploy mode and set by Arcane for backup and bidirectional modes."
+        read: string_ptr
+        send: both
+      - name: compose_override_path
+        type: string
+        mode: optional_computed
+        description: "Repository path of a Compose override file. An empty value enables automatic detection."
+        read: string_ptr
+        send: both
+      - name: project_id
+        type: string
+        mode: optional_computed
+        description: "Existing project to back up or adopt. Required for backup and bidirectional modes. Changing it replaces the sync."
+        read: nullable_string
+        send: create
+        replace: true
+      - name: project_name
+        type: string
+        mode: optional_computed
+        description: "Name of the project or stack to deploy. Arcane derives it when omitted."
+        read: string_ptr
+        send: both
+      - name: backup_directory
+        type: string
+        mode: optional_computed
+        description: "Repository directory for project files in backup and bidirectional modes. Changing it replaces the sync."
+        read: string_ptr
+        send: create
+        replace: true
+      - name: backup_paths
+        type: string_list
+        mode: optional_computed
+        description: "Project-relative files and directories to include in a backup or bidirectional sync."
+        read: nullable_string_list
+        send: both
+      - name: commit_message
+        type: string
+        mode: optional_computed
+        description: "Commit subject for backup and bidirectional modes. Supports `{project}` and `{user}`."
+        read: string_ptr
+        send: both
+      - name: auto_sync
+        type: bool
+        mode: optional_computed
+        description: "Run the sync automatically at the configured interval."
+        read: bool_ptr
+        send: both
+      - name: sync_interval
+        type: int64
+        mode: optional_computed
+        description: "Minutes between automatic syncs."
+        read: int64_ptr
+        send: both
+      - name: sync_directory
+        type: bool
+        mode: optional_computed
+        description: "Copy the Compose file's directory along with its files."
+        read: bool_ptr
+        send: both
+      - name: backup_on_save
+        type: bool
+        mode: optional_computed
+        description: "Push changes when project files are saved in Arcane. Applies to backup and bidirectional modes."
+        read: bool_ptr
+        send: both
+      - name: pull_image_after_sync
+        type: bool
+        mode: optional_computed
+        description: "Pull project images after a sync that changed files when no redeploy follows."
+        read: bool_ptr
+        send: both
+      - name: redeploy_policy
+        type: string
+        mode: optional_computed
+        description: "Redeploy policy, `running`, `always`, or `never`."
+        read: string_ptr
+        send: both
+      - name: env_content
+        type: string
+        mode: optional_computed
+        description: "Environment variables merged over the repository's .env on deploy. Stored in Terraform state."
+        sensitive: true
+        read: string_ptr
+        send: both
+      - name: max_sync_files
+        type: int64
+        mode: optional_computed
+        description: "Maximum number of files copied by a directory sync or backup. Zero means unlimited."
+        read: int64_ptr
+        send: both
+      - name: max_sync_total_size
+        type: int64
+        mode: optional_computed
+        description: "Maximum total bytes copied by a directory sync or backup. Zero means unlimited."
+        read: int64_ptr
+        send: both
+      - name: max_sync_binary_size
+        type: int64
+        mode: optional_computed
+        description: "Maximum binary file size in bytes. Zero means unlimited."
+        read: int64_ptr
+        send: both
+      - name: pre_deploy_script_path
+        type: string
+        mode: optional_computed
+        description: "Project-relative pre-deploy script path. Requires lifecycle support and directory sync."
+        read: string_ptr
+        send: both
+      - name: pre_deploy_runner_image
+        type: string
+        mode: optional_computed
+        description: "Image for the pre-deploy runner. An empty value uses Arcane's default."
+        read: string_ptr
+        send: both
+      - name: pre_deploy_env
+        type: string
+        mode: optional_computed
+        description: "Environment variables for the pre-deploy script. Stored in Terraform state."
+        sensitive: true
+        read: string_ptr
+        send: both
+      - name: pre_deploy_extra_mounts
+        type: string
+        mode: optional_computed
+        description: "Extra pre-deploy runner bind mounts, one absolute source:target[:ro|rw] per line."
+        read: string_ptr
+        send: both
+      - name: pre_deploy_network_mode
+        type: string
+        mode: optional_computed
+        description: "Pre-deploy runner network mode, such as `none`, `bridge`, or `host`."
+        read: string_ptr
+        send: both
+      - name: pre_deploy_timeout_sec
+        type: int64
+        mode: optional_computed
+        description: "Pre-deploy script timeout in seconds."
+        read: int64_ptr
+        send: both
+      - name: last_sync_status
+        type: string
+        mode: computed
+        description: "Status of the last sync."
+        read: string_ptr
+      - name: last_sync_commit
+        type: string
+        mode: computed
+        description: "Commit of the last sync."
+        read: string_ptr
+      - name: last_sync_error
+        type: string
+        mode: computed
+        description: "Error reported for the last sync, if any."
+        sensitive: true
+        read: string_ptr
+      - name: backup_state
+        type: string
+        mode: computed
+        description: "Current Git backup state."
+        read: string_ptr
+      - name: backup_failure_reason
+        type: string
+        mode: computed
+        description: "Reason for the most recent backup failure, if any."
+        sensitive: true
+        read: string_ptr
+      - name: backup_pending
+        type: bool
+        mode: computed
+        description: "Whether a Git backup is pending."
+        read: bool_ptr
   git_credential:
     description: "Manages a Git credential shared by repositories on the same host. Requires Terraform 1.11 or later for write-only inputs.\n\nChange `secret_wo_version` to rotate the secret or HTTP username. To change the host or authentication type of a credential in use, create a credential with a different name, relink its repositories, then remove the old credential."
     operations:

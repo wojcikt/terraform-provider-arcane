@@ -185,6 +185,270 @@
         ]
       }
     },
+    "/agents/{id}/gitops/syncs": {
+      "post": {
+        "operationId": "createGitOpsSync",
+        "summary": "Create a GitOps sync",
+        "description": "Create a new GitOps sync configuration for an environment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Environment ID",
+            "required": true,
+            "schema": {
+              "description": "Environment ID",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitOpsSync"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseGitOpsSync"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "GitOps Syncs"
+        ]
+      }
+    },
+    "/agents/{id}/gitops/syncs/{syncId}": {
+      "delete": {
+        "operationId": "deleteGitOpsSync",
+        "summary": "Delete a GitOps sync",
+        "description": "Delete a GitOps sync configuration by ID",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Environment ID",
+            "required": true,
+            "schema": {
+              "description": "Environment ID",
+              "type": "string"
+            }
+          },
+          {
+            "name": "syncId",
+            "in": "path",
+            "description": "Sync ID",
+            "required": true,
+            "schema": {
+              "description": "Sync ID",
+              "type": "string"
+            }
+          },
+          {
+            "name": "removeStack",
+            "in": "query",
+            "description": "Also remove the swarm stack a swarm_stack sync deployed",
+            "schema": {
+              "description": "Also remove the swarm stack a swarm_stack sync deployed",
+              "type": "boolean"
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMessageResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "GitOps Syncs"
+        ]
+      },
+      "get": {
+        "operationId": "getGitOpsSync",
+        "summary": "Get a GitOps sync",
+        "description": "Get a GitOps sync by ID",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Environment ID",
+            "required": true,
+            "schema": {
+              "description": "Environment ID",
+              "type": "string"
+            }
+          },
+          {
+            "name": "syncId",
+            "in": "path",
+            "description": "Sync ID",
+            "required": true,
+            "schema": {
+              "description": "Sync ID",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseGitOpsSync"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "GitOps Syncs"
+        ]
+      },
+      "patch": {
+        "operationId": "updateGitOpsSync",
+        "summary": "Update a GitOps sync",
+        "description": "Update an existing GitOps sync configuration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Environment ID",
+            "required": true,
+            "schema": {
+              "description": "Environment ID",
+              "type": "string"
+            }
+          },
+          {
+            "name": "syncId",
+            "in": "path",
+            "description": "Sync ID",
+            "required": true,
+            "schema": {
+              "description": "Sync ID",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitOpsSync"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseGitOpsSync"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "GitOps Syncs"
+        ]
+      }
+    },
     "/backups/s3": {
       "post": {
         "operationId": "create-s3-destination",
@@ -871,6 +1135,53 @@
             ],
             "items": {
               "$ref": "#/components/schemas/EnvironmentDataGitCredential"
+            }
+          },
+          "failedEnvironments": {
+            "description": "Environments whose results are missing from a multi-environment response",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentFailure"
+            }
+          },
+          "success": {
+            "description": "Whether the request was successful",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "success"
+        ]
+      },
+      "ApiResponseGitOpsSync": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "http://localhost:/api/schemas/ApiResponseGitOpsSync.json"
+            ],
+            "readOnly": true
+          },
+          "data": {
+            "description": "Response data",
+            "$ref": "#/components/schemas/GitOpsSync"
+          },
+          "environments": {
+            "description": "Per-environment data behind a multi-environment response",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentDataGitOpsSync"
             }
           },
           "failedEnvironments": {
@@ -1584,6 +1895,24 @@
           "environment"
         ]
       },
+      "EnvironmentDataGitOpsSync": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Data reported by the environment",
+            "$ref": "#/components/schemas/GitOpsSync"
+          },
+          "environment": {
+            "description": "Environment the data came from",
+            "$ref": "#/components/schemas/EnvironmentRef"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "environment"
+        ]
+      },
       "EnvironmentDataGitRepository": {
         "type": "object",
         "properties": {
@@ -1858,6 +2187,288 @@
           }
         },
         "additionalProperties": false
+      },
+      "GitOpsDrift": {
+        "type": "object",
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "configuration": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "runtime": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "in_sync",
+              "configuration",
+              "runtime",
+              "both"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "checkedAt",
+          "status",
+          "configuration",
+          "runtime"
+        ]
+      },
+      "GitOpsSync": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "http://localhost:/api/schemas/GitOpsSync.json"
+            ],
+            "readOnly": true
+          },
+          "autoSync": {
+            "description": "Run the sync on its interval; defaults to false, or true for a backup or bidirectional sync",
+            "type": "boolean"
+          },
+          "backupDirectory": {
+            "description": "Repository directory for the project files, not the root; required for backup and bidirectional syncs only, ignored on update",
+            "type": "string"
+          },
+          "backupFailureReason": {
+            "type": "string",
+            "readOnly": true
+          },
+          "backupOnSave": {
+            "description": "Run the sync when project files are saved in Arcane; defaults to true, backup and bidirectional syncs only",
+            "type": "boolean"
+          },
+          "backupPaths": {
+            "description": "Project-relative files and directories included in the sync; backup and bidirectional syncs only",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "backupPending": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "backupState": {
+            "type": "string",
+            "readOnly": true
+          },
+          "branch": {
+            "description": "Branch to sync from or back up to; required on create",
+            "type": "string"
+          },
+          "commitMessage": {
+            "description": "Pushed commit subject; {project} and {user} are replaced; empty uses the default; backup and bidirectional syncs only",
+            "type": "string",
+            "maxLength": 200
+          },
+          "composeOverridePath": {
+            "description": "Repository path of a compose override file; empty auto-detects one beside the compose file",
+            "type": "string"
+          },
+          "composePath": {
+            "description": "Compose file path in the repository; required for a deploy sync, set by Arcane for a backup or bidirectional sync",
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "drift": {
+            "$ref": "#/components/schemas/GitOpsDrift",
+            "readOnly": true
+          },
+          "envContent": {
+            "description": "KEY=VALUE lines merged over the repository .env on every deploy sync",
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string",
+            "readOnly": true
+          },
+          "environmentName": {
+            "description": "Display name of the environment the sync belongs to",
+            "type": "string",
+            "readOnly": true
+          },
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "lastBackupAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "lastSyncAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "lastSyncCommit": {
+            "type": "string",
+            "readOnly": true
+          },
+          "lastSyncError": {
+            "type": "string",
+            "readOnly": true
+          },
+          "lastSyncStatus": {
+            "type": "string",
+            "readOnly": true
+          },
+          "maxSyncBinarySize": {
+            "description": "Max binary bytes, 0 for unlimited. gitSyncMaxBinarySizeMb overrides this except in bidirectional syncs (0 only).",
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxSyncFiles": {
+            "description": "Max files a directory sync or backup copies, 0 for no limit. Configured gitSyncMaxFiles takes precedence.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxSyncTotalSize": {
+            "description": "Max total bytes a directory sync or backup copies, 0 for no limit. Configured gitSyncMaxTotalSizeMb takes precedence.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "mode": {
+            "description": "deploy (default) applies the repository to the project, backup commits the project to it, bidirectional does both; ignored on update",
+            "type": "string"
+          },
+          "name": {
+            "description": "Display name of the sync; required on create",
+            "type": "string"
+          },
+          "preDeployEnv": {
+            "description": "KEY=VALUE lines in .env format, passed to the pre-deploy script as environment variables",
+            "type": "string"
+          },
+          "preDeployExtraMounts": {
+            "description": "Extra bind mounts for the pre-deploy runner, one src:target[:ro|:rw] per line, both paths absolute",
+            "type": "string"
+          },
+          "preDeployLastRunAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "preDeployLastRunOutput": {
+            "type": "string",
+            "readOnly": true
+          },
+          "preDeployLastRunStatus": {
+            "type": "string",
+            "readOnly": true
+          },
+          "preDeployNetworkMode": {
+            "description": "Network mode of the pre-deploy runner: none (default), bridge, host or a network name",
+            "type": "string"
+          },
+          "preDeployRunnerImage": {
+            "description": "Image that runs the pre-deploy script; empty uses the lifecycleDefaultRunnerImage setting",
+            "type": "string"
+          },
+          "preDeployScriptPath": {
+            "description": "Script run in a throwaway container before each deploy, relative to the project; needs lifecycleEnabled and syncDirectory",
+            "type": "string"
+          },
+          "preDeployTimeoutSec": {
+            "description": "Pre-deploy script timeout in seconds, default 60; at least 1 and at most the lifecycleMaxTimeoutSec setting",
+            "type": "integer",
+            "format": "int64"
+          },
+          "projectId": {
+            "description": "Existing project: required for a backup or bidirectional sync, optional for a deploy sync to adopt it; ignored on update",
+            "type": "string"
+          },
+          "projectName": {
+            "description": "Project or swarm stack name the sync deploys; defaults to name, or the project's name if projectId is set",
+            "type": "string"
+          },
+          "pullImageAfterSync": {
+            "description": "Pull the project images after a sync that changed files when no redeploy follows",
+            "type": "boolean"
+          },
+          "redeployAfterSync": {
+            "description": "Shorthand for redeployPolicy \"always\" when redeployPolicy is omitted",
+            "type": "boolean"
+          },
+          "redeployPolicy": {
+            "description": "running (default); never: files only; always: even if stopped, manual/webhook even if unchanged",
+            "type": "string",
+            "enum": [
+              "",
+              "running",
+              "always",
+              "never"
+            ]
+          },
+          "repository": {
+            "$ref": "#/components/schemas/GitRepository",
+            "readOnly": true
+          },
+          "repositoryId": {
+            "description": "ID of the Git repository to use; required on create",
+            "type": "string"
+          },
+          "syncDirectory": {
+            "description": "Copy the compose file's whole directory, not only compose, override and .env; bidirectional also pulls files outside backupPaths",
+            "type": "boolean"
+          },
+          "syncInterval": {
+            "description": "Minutes between automatic syncs; defaults to 60, or 5 for a backup or bidirectional sync",
+            "type": "integer",
+            "format": "int64"
+          },
+          "syncedFiles": {
+            "type": "string",
+            "readOnly": true
+          },
+          "targetType": {
+            "description": "What the sync deploys: project (default) or, for a deploy sync only, swarm_stack, which takes no projectId or pre-deploy script",
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "createdAt",
+          "updatedAt",
+          "environmentId",
+          "id",
+          "backupPending"
+        ]
       },
       "GitRepository": {
         "type": "object",

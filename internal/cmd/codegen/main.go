@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"go/format"
 	"go/token"
 	"io/fs"
 	"os"
@@ -17,6 +16,7 @@ import (
 	"strings"
 	"text/template"
 
+	"golang.org/x/tools/imports"
 	"gopkg.in/yaml.v3"
 )
 
@@ -30,6 +30,7 @@ type specification struct {
 
 type resourceSpec struct {
 	ResponseType string `yaml:"response_type"`
+	Scope        string
 	Description  string
 	Operations   operations
 	RequestHook  string `yaml:"request_hook"`
@@ -54,11 +55,13 @@ type attribute struct {
 	Go                                             string `yaml:"-"`
 	CreateNullable, UpdateNullable                 bool   `yaml:"-"`
 	Replace                                        bool
+	Sensitive                                      bool
 	UseStateForUnknown                             bool `yaml:"use_state_for_unknown"`
 	Default                                        any
 }
 
 type operation struct {
+	Path     string
 	Method   string
 	Body     map[string]any
 	Data     map[string]any
@@ -79,6 +82,7 @@ type templateData struct {
 	Operations                                                                 operations
 	Attributes                                                                 []attribute
 	ID                                                                         attribute
+	Scope                                                                      attribute
 	StringDefault, BoolDefault, Int64Default, StringPlanModifier               bool
 	CreateEnvelope, ReadEnvelope, UpdateEnvelope, DeleteQuery                  bool
 }
@@ -133,7 +137,7 @@ func generate(configPath, specPath, output string, check bool) error {
 		if err := addPackage(data); err != nil {
 			return err
 		}
-		content, err := render("resource.go.tmpl", data)
+		content, err := render("resource.go.tmpl", filepath.Join(output, data.Package, "resource_gen.go"), data)
 		if err != nil {
 			return fmt.Errorf("resource %s: %w", name, err)
 		}
@@ -149,14 +153,14 @@ func generate(configPath, specPath, output string, check bool) error {
 		if err := addPackage(data); err != nil {
 			return err
 		}
-		content, err := render("data_source.go.tmpl", data)
+		content, err := render("data_source.go.tmpl", filepath.Join(output, data.Package, "data_source_gen.go"), data)
 		if err != nil {
 			return fmt.Errorf("data source %s: %w", name, err)
 		}
 		files[filepath.Join(data.Package, "data_source_gen.go")] = content
 		dataSources = append(dataSources, registrationEntry{data.Package, data.Go})
 	}
-	content, err := render("registration.go.tmpl", struct {
+	content, err := render("registration.go.tmpl", filepath.Join(output, "registration_gen.go"), struct {
 		Packages               []string
 		Resources, DataSources []registrationEntry
 	}{sortedKeys(packages), resources, dataSources})
@@ -279,7 +283,7 @@ func (a *apiSpec) operation(id string, methods ...string) (operation, error) {
 			for _, parameter := range parameters {
 				query = query || object(parameter)["in"] == "query"
 			}
-			return operation{Method: method, Body: a.resolve(object(body["schema"])), Data: a.resolve(data), DataType: strings.TrimPrefix(dataType, "#/components/schemas/"), Envelope: isEnvelope, Query: query}, nil
+			return operation{Path: path, Method: method, Body: a.resolve(object(body["schema"])), Data: a.resolve(data), DataType: strings.TrimPrefix(dataType, "#/components/schemas/"), Envelope: isEnvelope, Query: query}, nil
 		}
 	}
 	return operation{}, fmt.Errorf("unknown operation %q", id)
@@ -298,7 +302,7 @@ func upperFirst(value string) string {
 
 func goName(name string) string {
 	initialisms := map[string]string{
-		"api": "API", "http": "HTTP", "https": "HTTPS", "id": "ID",
+		"api": "API", "gitops": "GitOps", "http": "HTTP", "https": "HTTPS", "id": "ID",
 		"ip": "IP", "json": "JSON", "ssh": "SSH", "tls": "TLS",
 		"ui": "UI", "uri": "URI", "url": "URL", "uuid": "UUID", "xml": "XML",
 	}
@@ -343,6 +347,9 @@ func baseData(name, response, description string, attrs []attribute) (templateDa
 	for i, part := range parts {
 		if part != "" {
 			parts[i] = strings.ToUpper(part[:1]) + part[1:]
+			if part == "gitops" {
+				parts[i] = "GitOps"
+			}
 		}
 	}
 	d.Label = strings.Join(parts, " ")
@@ -363,7 +370,7 @@ func baseData(name, response, description string, attrs []attribute) (templateDa
 		seen[attr.Name] = true
 		goFields[attr.Go] = true
 		switch attr.Type {
-		case "string", "bool", "int64":
+		case "string", "bool", "int64", "string_list":
 		default:
 			return d, fmt.Errorf("%s: unsupported type %q", attr.Name, attr.Type)
 		}
@@ -397,10 +404,10 @@ func baseData(name, response, description string, attrs []attribute) (templateDa
 			}
 			switch attr.Type {
 			case "string":
-				_, d.StringDefault = attr.Default.(string)
-				if !d.StringDefault {
+				if _, ok := attr.Default.(string); !ok {
 					return d, fmt.Errorf("%s: expected string default", attr.Name)
 				}
+				d.StringDefault = true
 			case "bool":
 				if _, ok := attr.Default.(bool); !ok {
 					return d, fmt.Errorf("%s: expected bool default", attr.Name)
@@ -411,6 +418,8 @@ func baseData(name, response, description string, attrs []attribute) (templateDa
 					return d, fmt.Errorf("%s: expected integer default", attr.Name)
 				}
 				d.Int64Default = true
+			default:
+				return d, fmt.Errorf("%s: defaults are not supported for %s", attr.Name, attr.Type)
 			}
 		}
 		d.StringPlanModifier = d.StringPlanModifier || attr.Replace || attr.UseStateForUnknown
@@ -429,6 +438,8 @@ func validReadKind(typ, kind string) bool {
 		return typ == "bool"
 	case "int64", "int64_ptr":
 		return typ == "int64"
+	case "nullable_string_list":
+		return typ == "string_list"
 	}
 	return false
 }
@@ -516,6 +527,26 @@ func resourceData(name string, spec resourceSpec, api *apiSpec) (templateData, e
 	if err != nil {
 		return d, err
 	}
+	if spec.Scope != "" {
+		for _, attr := range d.Attributes {
+			if attr.Name == spec.Scope {
+				d.Scope = attr
+			}
+		}
+		if d.Scope.Name == "" || d.Scope.Mode != "required" || d.Scope.Type != "string" ||
+			!d.Scope.Replace || d.Scope.Read == "" || d.Scope.Send != "" {
+			return d, fmt.Errorf("scope must be a required, replacement string with a read mapping and no send mapping")
+		}
+		if strings.Count(create.Path, "{") != 1 {
+			return d, fmt.Errorf("scoped create must have one path parameter")
+		}
+		for _, op := range []operation{read, update, deleteOp} {
+			suffix, ok := strings.CutPrefix(op.Path, create.Path+"/{")
+			if !ok || !strings.HasSuffix(suffix, "}") || strings.ContainsAny(strings.TrimSuffix(suffix, "}"), "{}/") {
+				return d, fmt.Errorf("scoped operation path %q must extend the create path with an ID", op.Path)
+			}
+		}
+	}
 	d.CreateEnvelope, d.ReadEnvelope, d.UpdateEnvelope, d.DeleteQuery = create.Envelope, read.Envelope, update.Envelope, deleteOp.Query
 	for _, op := range []operation{create, update, read} {
 		if op.Data["properties"] == nil || op.DataType != d.ResponseType {
@@ -564,9 +595,15 @@ func dataSourceData(name string, spec dataSourceSpec, api *apiSpec) (templateDat
 }
 
 func schemaAttribute(attr attribute, dataSource bool) string {
-	kind := map[string]string{"string": "String", "bool": "Bool", "int64": "Int64"}[attr.Type]
+	kind := map[string]string{"string": "String", "bool": "Bool", "int64": "Int64", "string_list": "List"}[attr.Type]
 	var b strings.Builder
 	fmt.Fprintf(&b, "schema.%sAttribute{MarkdownDescription: %s,", kind, strconv.Quote(attr.Description))
+	if attr.Type == "string_list" {
+		b.WriteString("ElementType: types.StringType,")
+	}
+	if attr.Sensitive {
+		b.WriteString("Sensitive: true,")
+	}
 	switch attr.Mode {
 	case "required":
 		b.WriteString("Required: true,")
@@ -585,7 +622,11 @@ func schemaAttribute(attr attribute, dataSource bool) string {
 	if attr.Replace || attr.UseStateForUnknown {
 		b.WriteString("PlanModifiers: []planmodifier.String{")
 		if attr.Replace {
-			b.WriteString("stringplanmodifier.RequiresReplace(),")
+			if attr.Mode == "optional_computed" {
+				b.WriteString("stringplanmodifier.RequiresReplaceIfConfigured(),")
+			} else {
+				b.WriteString("stringplanmodifier.RequiresReplace(),")
+			}
 		}
 		if attr.UseStateForUnknown {
 			b.WriteString("stringplanmodifier.UseStateForUnknown(),")
@@ -616,11 +657,13 @@ func readAssignment(attr attribute) string {
 		return fmt.Sprintf("%s = types.Int64Value(%s)", target, field)
 	case "int64_ptr":
 		return fmt.Sprintf("%s = types.Int64Value(0); if %s != nil { %s = types.Int64Value(*%s) }", target, field, target, field)
+	case "nullable_string_list":
+		return fmt.Sprintf("%s = shared.StringListValue(%s.GetOrEmpty())", target, field)
 	}
 	return ""
 }
 
-func render(name string, data any) ([]byte, error) {
+func render(name, filename string, data any) ([]byte, error) {
 	t, err := template.New(name).Funcs(template.FuncMap{
 		"quote":  strconv.Quote,
 		"lower":  strings.ToLower,
@@ -634,7 +677,12 @@ func render(name string, data any) ([]byte, error) {
 		"apiField":   func(a attribute) string { return upperFirst(a.API) },
 		"schemaAttr": schemaAttribute,
 		"readAssign": readAssignment,
-		"tfType":     func(s string) string { return strings.ToUpper(s[:1]) + s[1:] },
+		"tfType": func(s string) string {
+			if s == "string_list" {
+				return "List"
+			}
+			return strings.ToUpper(s[:1]) + s[1:]
+		},
 		"value": func(a attribute) string {
 			return map[string]string{"string": "ValueString()", "bool": "ValueBool()", "int64": "ValueInt64()"}[a.Type]
 		},
@@ -662,9 +710,9 @@ func render(name string, data any) ([]byte, error) {
 	if err := t.Execute(&result, data); err != nil {
 		return nil, err
 	}
-	formatted, err := format.Source(result.Bytes())
+	formatted, err := imports.Process(filename, result.Bytes(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("format %s: %w\n%s", name, err, result.String())
+		return nil, fmt.Errorf("process imports for %s: %w\n%s", name, err, result.String())
 	}
 	return formatted, nil
 }

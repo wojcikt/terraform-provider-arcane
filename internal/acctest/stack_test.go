@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"io"
@@ -176,6 +177,10 @@ func startForgejo(t *testing.T, net *testcontainers.DockerNetwork, authorizedKey
 	})
 	forgejoPost(t, endpoint, "/api/v1/user/repos", map[string]any{
 		"name": "terraform-acceptance", "private": true, "auto_init": true, "default_branch": "main",
+	})
+	forgejoPost(t, endpoint, "/api/v1/repos/"+localGitUsername+"/terraform-acceptance/contents/compose.yaml", map[string]any{
+		"message": "Add acceptance compose file",
+		"content": base64.StdEncoding.EncodeToString([]byte("services:\n  app:\n    image: nginx:alpine\n")),
 	})
 }
 

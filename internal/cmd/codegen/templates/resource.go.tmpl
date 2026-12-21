@@ -5,16 +5,17 @@ package {{.Package}}
 import (
     "context"
     "net/http"
+    {{if .Scope.Name}}"strings"{{end}}
 
     "github.com/hashicorp/terraform-plugin-framework/path"
     "github.com/hashicorp/terraform-plugin-framework/resource"
     "github.com/hashicorp/terraform-plugin-framework/resource/schema"
-    {{if .StringDefault}}"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"{{end}}
-    {{if .BoolDefault}}"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"{{end}}
-    {{if .Int64Default}}"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"{{end}}
-    {{if .StringPlanModifier}}"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-    "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"{{end}}
-    "github.com/hashicorp/terraform-plugin-framework/types"
+{{if .StringDefault}}    "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+{{end}}{{if .BoolDefault}}    "github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+{{end}}{{if .Int64Default}}    "github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
+{{end}}{{if .StringPlanModifier}}    "github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+    "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+{{end}}    "github.com/hashicorp/terraform-plugin-framework/types"
 
     "github.com/wojcikt/terraform-provider-arcane/internal/client"
     "github.com/wojcikt/terraform-provider-arcane/internal/provider/shared"
@@ -73,7 +74,12 @@ func (r *{{.Variable}}Resource) Create(ctx context.Context, req resource.CreateR
     var body client.{{method .Operations.Create}}JSONRequestBody
     {{range .Attributes}}{{if or (eq .Send "both") (eq .Send "create")}}
     if !plan.{{.Go}}.IsNull() && !plan.{{.Go}}.IsUnknown() {
-        {{if eq .Type "string"}}{{if .CreateNullable}}shared.SetNullableString(&body.{{apiField .}}, plan.{{.Go}}.{{value .}}){{else}}shared.SetString(&body.{{apiField .}}, plan.{{.Go}}.{{value .}}){{end}}
+        {{if eq .Type "string_list"}}
+        var values []string
+        resp.Diagnostics.Append(plan.{{.Go}}.ElementsAs(ctx, &values, false)...)
+        if resp.Diagnostics.HasError() { return }
+        {{if .CreateNullable}}body.{{apiField .}}.Set(values){{else}}body.{{apiField .}} = &values{{end}}
+        {{else if eq .Type "string"}}{{if .CreateNullable}}shared.SetNullableString(&body.{{apiField .}}, plan.{{.Go}}.{{value .}}){{else}}shared.SetString(&body.{{apiField .}}, plan.{{.Go}}.{{value .}}){{end}}
         {{else if .CreateNullable}}body.{{apiField .}}.Set(plan.{{.Go}}.{{value .}})
         {{else}}body.{{apiField .}} = new(plan.{{.Go}}.{{value .}}){{end}}
     }
@@ -82,12 +88,12 @@ func (r *{{.Variable}}Resource) Create(ctx context.Context, req resource.CreateR
         resp.Diagnostics.AddError("Prepare {{.Label}} Request", err.Error())
         return
     }{{end}}
-    result, err := r.client.{{method .Operations.Create}}WithResponse(ctx, body)
+    result, err := r.client.{{method .Operations.Create}}WithResponse(ctx, {{if .Scope.Name}}plan.{{.Scope.Go}}.ValueString(), {{end}}body)
     if err = shared.CheckAPIResponse("create {{.Label}}", result, err); err != nil {
         resp.Diagnostics.AddError("Create {{.Label}}", err.Error())
         return
     }
-    if result.JSON200 == nil || {{if .CreateEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .CreateEnvelope)}} {
+    if result.JSON200 == nil || {{if .CreateEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .CreateEnvelope)}} {{if .Scope.Name}}|| {{invalidID .Scope (responseData .CreateEnvelope)}}{{end}} {
         resp.Diagnostics.AddError("Create {{.Label}}", "Arcane did not return a successful response.")
         return
     }
@@ -118,7 +124,7 @@ func (r *{{.Variable}}Resource) Read(ctx context.Context, req resource.ReadReque
     }
     resp.State.RemoveResource(ctx)
     {{else}}
-    result, err := r.client.{{method .Operations.Read}}WithResponse(ctx, state.ID.ValueString())
+    result, err := r.client.{{method .Operations.Read}}WithResponse(ctx, {{if .Scope.Name}}state.{{.Scope.Go}}.ValueString(), {{end}}state.ID.ValueString())
     if err == nil && result.StatusCode() == http.StatusNotFound {
         resp.State.RemoveResource(ctx)
         return
@@ -127,7 +133,7 @@ func (r *{{.Variable}}Resource) Read(ctx context.Context, req resource.ReadReque
         resp.Diagnostics.AddError("Read {{.Label}}", err.Error())
         return
     }
-    if result.JSON200 == nil || {{if .ReadEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .ReadEnvelope)}} {
+    if result.JSON200 == nil || {{if .ReadEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .ReadEnvelope)}} {{if .Scope.Name}}|| {{invalidID .Scope (responseData .ReadEnvelope)}}{{end}} {
         resp.Diagnostics.AddError("Read {{.Label}}", "Arcane did not return a successful response.")
         return
     }
@@ -149,7 +155,13 @@ func (r *{{.Variable}}Resource) Update(ctx context.Context, req resource.UpdateR
     {{range .Attributes}}{{if or (eq .Send "both") (eq .Send "update")}}
     if !plan.{{.Go}}.Equal(state.{{.Go}}) && !plan.{{.Go}}.IsUnknown() {
         changed = true
-        {{if .UpdateNullable}}if plan.{{.Go}}.IsNull() { body.{{apiField .}}.SetNull() } else {
+        {{if eq .Type "string_list"}}
+        {{if .UpdateNullable}}if plan.{{.Go}}.IsNull() { body.{{apiField .}}.SetNull() } else { {{end}}
+        var values []string
+        resp.Diagnostics.Append(plan.{{.Go}}.ElementsAs(ctx, &values, false)...)
+        if resp.Diagnostics.HasError() { return }
+        {{if .UpdateNullable}}body.{{apiField .}}.Set(values) }{{else}}body.{{apiField .}} = &values{{end}}
+        {{else if .UpdateNullable}}if plan.{{.Go}}.IsNull() { body.{{apiField .}}.SetNull() } else {
             {{if eq .Type "string"}}shared.SetNullableString(&body.{{apiField .}}, plan.{{.Go}}.{{value .}}){{else}}body.{{apiField .}}.Set(plan.{{.Go}}.{{value .}}){{end}}
         }
         {{else if eq .Type "string"}}shared.SetString(&body.{{apiField .}}, plan.{{.Go}}.{{value .}})
@@ -169,12 +181,12 @@ func (r *{{.Variable}}Resource) Update(ctx context.Context, req resource.UpdateR
         resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
         return
     }
-    result, err := r.client.{{method .Operations.Update}}WithResponse(ctx, state.ID.ValueString(), body)
+    result, err := r.client.{{method .Operations.Update}}WithResponse(ctx, {{if .Scope.Name}}state.{{.Scope.Go}}.ValueString(), {{end}}state.ID.ValueString(), body)
     if err = shared.CheckAPIResponse("update {{.Label}}", result, err); err != nil {
         resp.Diagnostics.AddError("Update {{.Label}}", err.Error())
         return
     }
-    if result.JSON200 == nil || {{if .UpdateEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .UpdateEnvelope)}} {
+    if result.JSON200 == nil || {{if .UpdateEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .UpdateEnvelope)}} {{if .Scope.Name}}|| {{invalidID .Scope (responseData .UpdateEnvelope)}}{{end}} {
         resp.Diagnostics.AddError("Update {{.Label}}", "Arcane did not return a successful response.")
         return
     }
@@ -186,7 +198,7 @@ func (r *{{.Variable}}Resource) Delete(ctx context.Context, req resource.DeleteR
     var state {{.Variable}}Model
     resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
     if resp.Diagnostics.HasError() { return }
-    result, err := r.client.{{method .Operations.Delete}}WithResponse(ctx, state.ID.ValueString(){{if .DeleteQuery}}, nil{{end}})
+    result, err := r.client.{{method .Operations.Delete}}WithResponse(ctx, {{if .Scope.Name}}state.{{.Scope.Go}}.ValueString(), {{end}}state.ID.ValueString(){{if .DeleteQuery}}, nil{{end}})
     if err == nil && result.StatusCode() == http.StatusNotFound { return }
     if err = shared.CheckAPIResponse("delete {{.Label}}", result, err); err != nil {
         resp.Diagnostics.AddError("Delete {{.Label}}", err.Error())
@@ -198,5 +210,15 @@ func (r *{{.Variable}}Resource) Delete(ctx context.Context, req resource.DeleteR
 }
 
 func (r *{{.Variable}}Resource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+    {{- if .Scope.Name}}
+    scope, id, ok := strings.Cut(req.ID, "/")
+    if !ok || scope == "" || id == "" || strings.Contains(id, "/") {
+        resp.Diagnostics.AddError("Invalid Import ID", "Use the format {{.Scope.Name}}/id.")
+        return
+    }
+    resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("{{.Scope.Name}}"), scope)...)
+    resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
+    {{- else}}
     resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+    {{- end}}
 }

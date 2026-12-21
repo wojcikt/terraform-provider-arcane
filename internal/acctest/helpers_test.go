@@ -130,6 +130,14 @@ func (s Settings) CheckDestroy(state *terraform.State) error {
 			continue
 		}
 		switch rs.Type {
+		case "arcane_gitops_sync":
+			result, err := s.api.GetGitOpsSyncWithResponse(ctx, rs.Primary.Attributes["environment_id"], rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+			if result.StatusCode() != http.StatusNotFound {
+				return fmt.Errorf("GitOps sync %s still exists or returned HTTP %d", rs.Primary.ID, result.StatusCode())
+			}
 		case "arcane_backup_s3_destination":
 			result, err := s.api.GetS3DestinationWithResponse(ctx, rs.Primary.ID)
 			if err != nil {
