@@ -130,6 +130,14 @@ func (s Settings) CheckDestroy(state *terraform.State) error {
 			continue
 		}
 		switch rs.Type {
+		case "arcane_s3_destination":
+			result, err := s.api.GetS3DestinationWithResponse(ctx, rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+			if result.StatusCode() != http.StatusNotFound {
+				return fmt.Errorf("S3 destination %s still exists or returned HTTP %d", rs.Primary.ID, result.StatusCode())
+			}
 		case "arcane_git_repository":
 			result, err := s.api.GetGitRepositoryWithResponse(ctx, rs.Primary.ID)
 			if err != nil {
@@ -190,14 +198,14 @@ provider "arcane" {}
 func CredentialConfig(name string, version int) string {
 	return Variables + fmt.Sprintf(`
 resource "arcane_git_credential" "test" {
-  name           = %q
-  host           = var.git_host
-  auth_type      = var.git_auth_type
-  username       = var.git_auth_type == "http" ? var.git_username : null
-  token          = var.git_auth_type == "http" ? var.git_saved_secret : null
-  ssh_key        = var.git_auth_type == "ssh" ? var.git_saved_secret : null
-  ssh_key_passphrase = var.git_auth_type == "ssh" && var.git_passphrase != "" ? var.git_passphrase : null
-  secret_version = %d
+  name                  = %q
+  host                  = var.git_host
+  auth_type             = var.git_auth_type
+  username_wo           = var.git_auth_type == "http" ? var.git_username : null
+  token_wo              = var.git_auth_type == "http" ? var.git_saved_secret : null
+  ssh_key_wo            = var.git_auth_type == "ssh" ? var.git_saved_secret : null
+  ssh_key_passphrase_wo = var.git_auth_type == "ssh" && var.git_passphrase != "" ? var.git_passphrase : null
+  secret_wo_version     = %d
 }
 `, name, version)
 }

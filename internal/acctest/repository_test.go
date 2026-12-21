@@ -12,11 +12,11 @@ func gitRepositoryAcceptanceConfig(settings Settings, linked bool, version int, 
 	auth := `credential_id = arcane_git_credential.test.id`
 	if !linked {
 		auth = fmt.Sprintf(`
-  auth_type      = var.git_auth_type
-  username       = var.git_auth_type == "http" ? var.git_username : null
-  token          = var.git_auth_type == "http" ? var.git_secret : null
-  ssh_key        = var.git_auth_type == "ssh" ? var.git_secret : null
-  secret_version = %d
+  auth_type         = var.git_auth_type
+  username          = var.git_auth_type == "http" ? var.git_username : null
+  token_wo          = var.git_auth_type == "http" ? var.git_secret : null
+  ssh_key_wo        = var.git_auth_type == "ssh" ? var.git_secret : null
+  secret_wo_version = %d
 `, version)
 	}
 	prefix := Variables
@@ -86,7 +86,7 @@ func testGitRepository(t *testing.T, transport string, keys gitSSHKeys) {
 		},
 		{
 			ResourceName: address, ImportState: true, ImportStateVerify: true,
-			ImportStateVerifyIgnore: []string{"secret_version"},
+			ImportStateVerifyIgnore: []string{"secret_wo_version"},
 		},
 	}
 	if settings.CanLinkCredential {
@@ -105,9 +105,9 @@ func testGitRepository(t *testing.T, transport string, keys gitSSHKeys) {
 			Check: resource.ComposeTestCheckFunc(
 				resource.TestCheckResourceAttr(address, "auth_type", settings.AuthType),
 				resource.TestCheckResourceAttr(address, hasSecret, "true"),
-				resource.TestCheckResourceAttr(address, "secret_version", "2"),
-				resource.TestCheckNoResourceAttr(address, "token"),
-				resource.TestCheckNoResourceAttr(address, "ssh_key"),
+				resource.TestCheckResourceAttr(address, "secret_wo_version", "2"),
+				resource.TestCheckNoResourceAttr(address, "token_wo"),
+				resource.TestCheckNoResourceAttr(address, "ssh_key_wo"),
 				settings.CheckConnection(address),
 			),
 		},
@@ -115,7 +115,7 @@ func testGitRepository(t *testing.T, transport string, keys gitSSHKeys) {
 			Config: gitRepositoryAcceptanceConfig(settings, false, 3, "acceptance step 3"),
 			Check: resource.ComposeTestCheckFunc(
 				resource.TestCheckResourceAttr(address, "description", "acceptance step 3"),
-				resource.TestCheckResourceAttr(address, "secret_version", "3"),
+				resource.TestCheckResourceAttr(address, "secret_wo_version", "3"),
 				settings.CheckConnection(address),
 			),
 		},
@@ -128,7 +128,7 @@ func testGitRepository(t *testing.T, transport string, keys gitSSHKeys) {
 		},
 		resource.TestStep{
 			ResourceName: address, ImportState: true, ImportStateVerify: true,
-			ImportStateVerifyIgnore: []string{"secret_version"},
+			ImportStateVerifyIgnore: []string{"secret_wo_version"},
 		},
 		resource.TestStep{
 			Config: publicGitRepositoryConfig(settings),

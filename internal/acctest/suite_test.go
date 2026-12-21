@@ -5,11 +5,12 @@ import (
 	"testing"
 )
 
-func TestAccGit(t *testing.T) {
+func TestAccProvider(t *testing.T) {
 	if os.Getenv("TF_ACC") != "1" {
-		t.Skip("set TF_ACC=1 to run Git acceptance tests")
+		t.Skip("set TF_ACC=1 to run acceptance tests")
 	}
 	keys := startStack(t)
 	t.Run("credential", func(t *testing.T) { testGitCredentials(t, keys) })
 	t.Run("repository", func(t *testing.T) { testGitRepositories(t, keys) })
+	t.Run("s3_destination", testS3Destination)
 }

@@ -10,11 +10,11 @@ resource "arcane_git_repository" "private" {
 }
 
 resource "arcane_git_credential" "deploy" {
-  name           = "GitHub deploy"
-  host           = "github.com"
-  auth_type      = "http"
-  token          = var.git_token
-  secret_version = 1
+  name              = "GitHub deploy"
+  host              = "github.com"
+  auth_type         = "http"
+  token_wo          = var.git_token
+  secret_wo_version = 1
 }
 
 variable "git_token" {
@@ -24,10 +24,10 @@ variable "git_token" {
 }
 
 resource "arcane_git_repository" "inline" {
-  name           = "Inline configuration"
-  url            = "https://github.com/example/inline-config.git"
-  auth_type      = "http"
-  username       = "git"
-  token          = var.git_token
-  secret_version = 1
+  name              = "Inline configuration"
+  url               = "https://github.com/example/inline-config.git"
+  auth_type         = "http"
+  username          = "git"
+  token_wo          = var.git_token
+  secret_wo_version = 1
 }

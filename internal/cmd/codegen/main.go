@@ -62,6 +62,8 @@ type operation struct {
 	Body     map[string]any
 	Data     map[string]any
 	DataType string
+	Envelope bool
+	Query    bool
 }
 
 type apiSpec struct {
@@ -77,6 +79,7 @@ type templateData struct {
 	Attributes                                                                 []attribute
 	ID                                                                         attribute
 	StringDefault, BoolDefault, Int64Default, Replace                          bool
+	CreateEnvelope, ReadEnvelope, UpdateEnvelope, DeleteQuery                  bool
 }
 
 type registrationEntry struct {
@@ -259,13 +262,23 @@ func (a *apiSpec) operation(id string, methods ...string) (operation, error) {
 			}
 			body := object(object(object(raw["requestBody"])["content"])["application/json"])
 			response := object(object(object(raw["responses"])["200"])["content"])
-			envelope := a.resolve(object(object(response["application/json"])["schema"]))
+			responseSchema := object(object(response["application/json"])["schema"])
+			envelope := a.resolve(responseSchema)
 			data := object(object(envelope["properties"])["data"])
+			isEnvelope := data != nil
+			if !isEnvelope {
+				data = responseSchema
+			}
 			dataType, _ := data["$ref"].(string)
 			if dataType == "" {
 				dataType, _ = object(data["items"])["$ref"].(string)
 			}
-			return operation{Method: method, Body: a.resolve(object(body["schema"])), Data: a.resolve(data), DataType: strings.TrimPrefix(dataType, "#/components/schemas/")}, nil
+			query := false
+			parameters, _ := raw["parameters"].([]any)
+			for _, parameter := range parameters {
+				query = query || object(parameter)["in"] == "query"
+			}
+			return operation{Method: method, Body: a.resolve(object(body["schema"])), Data: a.resolve(data), DataType: strings.TrimPrefix(dataType, "#/components/schemas/"), Envelope: isEnvelope, Query: query}, nil
 		}
 	}
 	return operation{}, fmt.Errorf("unknown operation %q", id)
@@ -495,9 +508,11 @@ func resourceData(name string, spec resourceSpec, api *apiSpec) (templateData, e
 	if spec.Operations.ReadCollection {
 		read.Data = api.resolve(object(read.Data["items"]))
 	}
-	if _, err := api.operation(spec.Operations.Delete, "delete"); err != nil {
+	deleteOp, err := api.operation(spec.Operations.Delete, "delete")
+	if err != nil {
 		return d, err
 	}
+	d.CreateEnvelope, d.ReadEnvelope, d.UpdateEnvelope, d.DeleteQuery = create.Envelope, read.Envelope, update.Envelope, deleteOp.Query
 	for _, op := range []operation{create, update, read} {
 		if op.Data["properties"] == nil || op.DataType != d.ResponseType {
 			return d, fmt.Errorf("expected %s response data, got %q", d.ResponseType, op.DataType)
@@ -537,6 +552,7 @@ func dataSourceData(name string, spec dataSourceSpec, api *apiSpec) (templateDat
 		}
 	}
 	d.Operations.Read = spec.Read
+	d.ReadEnvelope = read.Envelope
 	return d, validateMappings(d, nil, read)
 }
 
@@ -592,9 +608,15 @@ func readAssignment(attr attribute) string {
 
 func render(name string, data any) ([]byte, error) {
 	t, err := template.New(name).Funcs(template.FuncMap{
-		"quote":      strconv.Quote,
-		"lower":      strings.ToLower,
-		"method":     func(s string) string { return strings.ToUpper(s[:1]) + s[1:] },
+		"quote":  strconv.Quote,
+		"lower":  strings.ToLower,
+		"method": func(s string) string { return goName(strings.ReplaceAll(s, "-", "_")) },
+		"responseData": func(envelope bool) string {
+			if envelope {
+				return "result.JSON200.Data"
+			}
+			return "(*result.JSON200)"
+		},
 		"apiField":   func(a attribute) string { return upperFirst(a.API) },
 		"schemaAttr": schemaAttribute,
 		"readAssign": readAssignment,

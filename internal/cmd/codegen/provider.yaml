@@ -1,7 +1,7 @@
 # Terraform behavior and API mappings for the Arcane provider.
 resources:
   git_credential:
-    description: "Manages a Git credential shared by repositories on the same host. Requires Terraform 1.11 or later for write-only inputs.\n\nChange `secret_version` to rotate the secret or HTTP username. To change the host or authentication type of a credential in use, create a credential with a different name, relink its repositories, then remove the old credential."
+    description: "Manages a Git credential shared by repositories on the same host. Requires Terraform 1.11 or later for write-only inputs.\n\nChange `secret_wo_version` to rotate the secret or HTTP username. To change the host or authentication type of a credential in use, create a credential with a different name, relink its repositories, then remove the old credential."
     operations:
       create: createGitCredential
       read: listGitCredentials
@@ -35,29 +35,33 @@ resources:
         read: string
         send: create
         replace: true
-      - name: username
+      - name: username_wo
         type: string
         mode: write_only
-        description: "HTTP username. Write-only. Change `secret_version` to update it."
-      - name: token
+        api: username
+        description: "HTTP username. Change `secret_wo_version` to update it."
+      - name: token_wo
         type: string
         mode: write_only
+        api: token
         description: "HTTP token or password. Write-only. Required when creating or rotating HTTP credentials."
-      - name: ssh_key
+      - name: ssh_key_wo
         type: string
         mode: write_only
+        api: sshKey
         description: "SSH private key. Write-only. Required when creating or rotating SSH credentials."
-      - name: ssh_key_passphrase
+      - name: ssh_key_passphrase_wo
         type: string
         mode: write_only
-        description: "Optional SSH private key passphrase. Write-only. Change `secret_version` to update it."
-      - name: secret_version
+        api: sshKeyPassphrase
+        description: "Optional SSH private key passphrase. Change `secret_wo_version` to update it."
+      - name: secret_wo_version
         type: int64
         mode: optional_computed
         description: "Version of the write-only inputs. Change this value to rotate the credential."
         default: 1
   git_repository:
-    description: "Manages an Arcane Git repository registration. Use a saved credential or supply inline authentication. Write-only inputs require Terraform 1.11 or later.\n\nChange `secret_version` to rotate an inline token or key. Use a saved credential for SSH keys that require a passphrase."
+    description: "Manages an Arcane Git repository registration. Use a saved credential or supply inline authentication. Write-only inputs require Terraform 1.11 or later.\n\nChange `secret_wo_version` to rotate an inline token or key. Use a saved credential for SSH keys that require a passphrase."
     operations:
       create: createGitRepository
       read: getGitRepository
@@ -119,14 +123,16 @@ resources:
         description: "Username for inline HTTP authentication."
         read: string_ptr
         default: ""
-      - name: token
+      - name: token_wo
         type: string
         mode: write_only
-        description: "Inline HTTP token or password. Write-only. Change `secret_version` to rotate it."
-      - name: ssh_key
+        api: token
+        description: "Inline HTTP token or password. Change `secret_wo_version` to rotate it."
+      - name: ssh_key_wo
         type: string
         mode: write_only
-        description: "Inline SSH private key. Write-only. Use a saved credential for a passphrase-protected key. Change `secret_version` to rotate it."
+        api: sshKey
+        description: "Inline SSH private key. Use a saved credential for a passphrase-protected key. Change `secret_wo_version` to rotate it."
       - name: ssh_host_key_verification
         type: string
         mode: optional_computed
@@ -148,7 +154,7 @@ resources:
         read: string_ptr
         send: both
         default: ""
-      - name: secret_version
+      - name: secret_wo_version
         type: int64
         mode: optional_computed
         description: "Version of inline write-only inputs. Change this value to rotate an inline token or key."
@@ -162,4 +168,86 @@ resources:
         type: bool
         mode: computed
         description: "Whether Arcane has an inline SSH key stored."
+        read: bool_ptr
+  s3_destination:
+    description: "Manages an S3 backup destination in Arcane. Arcane tests the connection when creating or updating the destination. Write-only secrets require Terraform 1.11 or later.\n\nSupply `secret_access_key_wo` when changing connection settings. Change `secret_access_key_wo_version` to rotate the secret."
+    operations:
+      create: create-s3-destination
+      read: get-s3-destination
+      update: update-s3-destination
+      delete: delete-s3-destination
+    request_hook: prepareRequest
+    attributes:
+      - name: id
+        type: string
+        mode: computed
+        description: "Arcane S3 destination ID."
+        read: string_ptr
+      - name: name
+        type: string
+        mode: required
+        description: "Display name of the destination."
+        read: string_ptr
+        send: both
+      - name: endpoint
+        type: string
+        mode: optional_computed
+        description: "S3-compatible host and optional port. Leave empty for AWS S3."
+        read: string_ptr
+        send: both
+        default: ""
+      - name: bucket
+        type: string
+        mode: required
+        description: "Existing bucket for backups."
+        read: string_ptr
+        send: both
+      - name: region
+        type: string
+        mode: optional_computed
+        description: "Bucket region. Required for AWS S3. An empty value uses `us-east-1` for custom endpoints."
+        read: string_ptr
+        send: both
+        default: ""
+      - name: access_key_id
+        type: string
+        mode: required
+        description: "S3 access key ID."
+        read: string_ptr
+        send: both
+      - name: secret_access_key_wo
+        type: string
+        mode: write_only
+        api: secretAccessKey
+        description: "S3 secret access key. Required when creating, rotating, or changing connection settings."
+      - name: prefix
+        type: string
+        mode: optional_computed
+        description: "Key prefix for backups, without leading or trailing slashes."
+        read: string_ptr
+        send: both
+        default: ""
+      - name: use_ssl
+        type: bool
+        mode: optional_computed
+        description: "Use HTTPS for a custom endpoint. AWS S3 always uses HTTPS."
+        read: bool_ptr
+        send: both
+        default: true
+      - name: force_path_style
+        type: bool
+        mode: optional_computed
+        description: "Place the bucket in the URL path. Often required for S3-compatible services."
+        read: bool_ptr
+        send: both
+        default: false
+      - name: secret_access_key_wo_version
+        type: int64
+        mode: optional_computed
+        description: "Version of the write-only secret. Change this value to rotate the secret."
+        default: 1
+      - name: secret_configured
+        type: bool
+        mode: computed
+        description: "Whether Arcane has a secret access key stored."
         read: bool_ptr

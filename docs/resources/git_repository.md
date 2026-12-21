@@ -4,14 +4,14 @@ page_title: "arcane_git_repository Resource - arcane"
 subcategory: ""
 description: |-
   Manages an Arcane Git repository registration. Use a saved credential or supply inline authentication. Write-only inputs require Terraform 1.11 or later.
-  Change secret_version to rotate an inline token or key. Use a saved credential for SSH keys that require a passphrase.
+  Change secret_wo_version to rotate an inline token or key. Use a saved credential for SSH keys that require a passphrase.
 ---
 
 # arcane_git_repository (Resource)
 
 Manages an Arcane Git repository registration. Use a saved credential or supply inline authentication. Write-only inputs require Terraform 1.11 or later.
 
-Change `secret_version` to rotate an inline token or key. Use a saved credential for SSH keys that require a passphrase.
+Change `secret_wo_version` to rotate an inline token or key. Use a saved credential for SSH keys that require a passphrase.
 
 ## Example Usage
 
@@ -28,11 +28,11 @@ resource "arcane_git_repository" "private" {
 }
 
 resource "arcane_git_credential" "deploy" {
-  name           = "GitHub deploy"
-  host           = "github.com"
-  auth_type      = "http"
-  token          = var.git_token
-  secret_version = 1
+  name              = "GitHub deploy"
+  host              = "github.com"
+  auth_type         = "http"
+  token_wo          = var.git_token
+  secret_wo_version = 1
 }
 
 variable "git_token" {
@@ -42,12 +42,12 @@ variable "git_token" {
 }
 
 resource "arcane_git_repository" "inline" {
-  name           = "Inline configuration"
-  url            = "https://github.com/example/inline-config.git"
-  auth_type      = "http"
-  username       = "git"
-  token          = var.git_token
-  secret_version = 1
+  name              = "Inline configuration"
+  url               = "https://github.com/example/inline-config.git"
+  auth_type         = "http"
+  username          = "git"
+  token_wo          = var.git_token
+  secret_wo_version = 1
 }
 ```
 
@@ -70,10 +70,10 @@ resource "arcane_git_repository" "inline" {
 - `description` (String) Repository description.
 - `enabled` (Boolean) Whether the repository is enabled.
 - `git_provider` (String) Forge for web links. Accepts `github`, `gitlab`, `gitea`, or `bitbucket`. An empty value detects the forge from the URL.
-- `secret_version` (Number) Version of inline write-only inputs. Change this value to rotate an inline token or key.
+- `secret_wo_version` (Number) Version of inline write-only inputs. Change this value to rotate an inline token or key.
 - `ssh_host_key_verification` (String) SSH host key verification mode, `strict`, `accept_new`, or `skip`. Saved SSH credentials require verification.
-- `ssh_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Inline SSH private key. Write-only. Use a saved credential for a passphrase-protected key. Change `secret_version` to rotate it.
-- `token` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Inline HTTP token or password. Write-only. Change `secret_version` to rotate it.
+- `ssh_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Inline SSH private key. Use a saved credential for a passphrase-protected key. Change `secret_wo_version` to rotate it.
+- `token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Inline HTTP token or password. Change `secret_wo_version` to rotate it.
 - `username` (String) Username for inline HTTP authentication.
 
 ### Read-Only

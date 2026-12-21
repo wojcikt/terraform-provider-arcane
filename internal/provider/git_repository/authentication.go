@@ -27,7 +27,7 @@ func prepareRequest(config, plan, state gitRepositoryModel, creating bool, body 
 		authType = config.AuthType.ValueString()
 	}
 	if linked {
-		if !config.Token.IsNull() || !config.SSHKey.IsNull() || config.Username.ValueString() != "" {
+		if !config.TokenWo.IsNull() || !config.SSHKeyWo.IsNull() || config.Username.ValueString() != "" {
 			return false, fmt.Errorf("a saved credential cannot be combined with inline authentication")
 		}
 		if creating || !plan.CredentialID.Equal(state.CredentialID) {
@@ -50,23 +50,23 @@ func prepareRequest(config, plan, state gitRepositoryModel, creating bool, body 
 	if authChanged {
 		setAuthType(authType)
 	}
-	if authType != "http" && (!config.Token.IsNull() || config.Username.ValueString() != "") {
-		return false, fmt.Errorf("token and username require HTTP authentication")
+	if authType != "http" && (!config.TokenWo.IsNull() || config.Username.ValueString() != "") {
+		return false, fmt.Errorf("token_wo and username require HTTP authentication")
 	}
-	if authType != "ssh" && !config.SSHKey.IsNull() {
-		return false, fmt.Errorf("ssh_key requires SSH authentication")
+	if authType != "ssh" && !config.SSHKeyWo.IsNull() {
+		return false, fmt.Errorf("ssh_key_wo requires SSH authentication")
 	}
-	if authType == "http" && (creating || authChanged || !plan.SecretVersion.Equal(state.SecretVersion) || !plan.URL.Equal(state.URL)) {
-		if config.Token.IsNull() || config.Token.IsUnknown() || config.Token.ValueString() == "" {
-			return false, fmt.Errorf("a nonempty token is required when creating, rotating, or changing the URL of an inline HTTP credential")
+	if authType == "http" && (creating || authChanged || !plan.SecretWoVersion.Equal(state.SecretWoVersion) || !plan.URL.Equal(state.URL)) {
+		if config.TokenWo.IsNull() || config.TokenWo.IsUnknown() || config.TokenWo.ValueString() == "" {
+			return false, fmt.Errorf("a nonempty token_wo is required when creating, rotating, or changing the URL of an inline HTTP credential")
 		}
-		setString(&body.Token, config.Token.ValueString())
+		setString(&body.Token, config.TokenWo.ValueString())
 	}
-	if authType == "ssh" && (creating || authChanged || !plan.SecretVersion.Equal(state.SecretVersion) || !plan.URL.Equal(state.URL)) {
-		if config.SSHKey.IsNull() || config.SSHKey.IsUnknown() || config.SSHKey.ValueString() == "" {
-			return false, fmt.Errorf("a nonempty ssh_key is required when creating, rotating, or changing the URL of an inline SSH credential")
+	if authType == "ssh" && (creating || authChanged || !plan.SecretWoVersion.Equal(state.SecretWoVersion) || !plan.URL.Equal(state.URL)) {
+		if config.SSHKeyWo.IsNull() || config.SSHKeyWo.IsUnknown() || config.SSHKeyWo.ValueString() == "" {
+			return false, fmt.Errorf("a nonempty ssh_key_wo is required when creating, rotating, or changing the URL of an inline SSH credential")
 		}
-		setString(&body.SshKey, config.SSHKey.ValueString())
+		setString(&body.SshKey, config.SSHKeyWo.ValueString())
 	}
 	if !creating && !previousLinked && authChanged {
 		if state.AuthType.ValueString() == "http" && authType != "http" {

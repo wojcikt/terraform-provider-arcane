@@ -8,30 +8,30 @@ import (
 )
 
 func prepareRequest(config, plan, state gitCredentialModel, creating bool, body *client.GitCredentialInput) (bool, error) {
-	if !creating && plan.SecretVersion.Equal(state.SecretVersion) {
+	if !creating && plan.SecretWoVersion.Equal(state.SecretWoVersion) {
 		return false, nil
 	}
 	switch plan.AuthType.ValueString() {
 	case "http":
-		if config.Token.IsNull() || config.Token.IsUnknown() || config.Token.ValueString() == "" {
-			return false, fmt.Errorf("a nonempty token is required when creating or rotating an HTTP credential")
+		if config.TokenWo.IsNull() || config.TokenWo.IsUnknown() || config.TokenWo.ValueString() == "" {
+			return false, fmt.Errorf("a nonempty token_wo is required when creating or rotating an HTTP credential")
 		}
-		if !config.SSHKey.IsNull() || !config.SSHKeyPassphrase.IsNull() {
+		if !config.SSHKeyWo.IsNull() || !config.SSHKeyPassphraseWo.IsNull() {
 			return false, fmt.Errorf("SSH inputs cannot be used with HTTP authentication")
 		}
-		shared.SetString(&body.Token, config.Token.ValueString())
-		if !config.Username.IsNull() && !config.Username.IsUnknown() {
-			shared.SetString(&body.Username, config.Username.ValueString())
+		shared.SetString(&body.Token, config.TokenWo.ValueString())
+		if !config.UsernameWo.IsNull() && !config.UsernameWo.IsUnknown() {
+			shared.SetString(&body.Username, config.UsernameWo.ValueString())
 		}
 	case "ssh":
-		if config.SSHKey.IsNull() || config.SSHKey.IsUnknown() || config.SSHKey.ValueString() == "" {
-			return false, fmt.Errorf("a nonempty ssh_key is required when creating or rotating an SSH credential")
+		if config.SSHKeyWo.IsNull() || config.SSHKeyWo.IsUnknown() || config.SSHKeyWo.ValueString() == "" {
+			return false, fmt.Errorf("a nonempty ssh_key_wo is required when creating or rotating an SSH credential")
 		}
-		if !config.Token.IsNull() || !config.Username.IsNull() {
+		if !config.TokenWo.IsNull() || !config.UsernameWo.IsNull() {
 			return false, fmt.Errorf("HTTP inputs cannot be used with SSH authentication")
 		}
-		shared.SetString(&body.SshKey, config.SSHKey.ValueString())
-		shared.SetString(&body.SshKeyPassphrase, config.SSHKeyPassphrase.ValueString())
+		shared.SetString(&body.SshKey, config.SSHKeyWo.ValueString())
+		shared.SetString(&body.SshKeyPassphrase, config.SSHKeyPassphraseWo.ValueString())
 	default:
 		return false, fmt.Errorf("auth_type must be http or ssh")
 	}

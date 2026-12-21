@@ -70,10 +70,10 @@ func (d *{{.Variable}}DataSource) Read(ctx context.Context, req datasource.ReadR
         resp.Diagnostics.AddError("Read {{.Label}}", err.Error())
         return
     }
-    if result.JSON200 == nil || !result.JSON200.Success || {{invalidID .ID "result.JSON200.Data"}} {
+    if result.JSON200 == nil || {{if .ReadEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .ReadEnvelope)}} {
         resp.Diagnostics.AddError("Read {{.Label}}", "Arcane did not return a successful response.")
         return
     }
-    data.setRemote(result.JSON200.Data)
+    data.setRemote({{responseData .ReadEnvelope}})
     resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

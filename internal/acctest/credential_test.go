@@ -29,21 +29,21 @@ func testGitCredential(t *testing.T, transport string, keys gitSSHKeys) {
 					resource.TestCheckResourceAttrSet(address, "id"),
 					resource.TestCheckResourceAttr(address, "host", settings.Host),
 					resource.TestCheckResourceAttr(address, "auth_type", settings.AuthType),
-					resource.TestCheckNoResourceAttr(address, "token"),
-					resource.TestCheckNoResourceAttr(address, "ssh_key"),
-					resource.TestCheckNoResourceAttr(address, "ssh_key_passphrase"),
+					resource.TestCheckNoResourceAttr(address, "token_wo"),
+					resource.TestCheckNoResourceAttr(address, "ssh_key_wo"),
+					resource.TestCheckNoResourceAttr(address, "ssh_key_passphrase_wo"),
 				),
 			},
 			{
 				Config: CredentialConfig(settings.Name+"-updated", 2),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(address, "name", settings.Name+"-updated"),
-					resource.TestCheckResourceAttr(address, "secret_version", "2"),
+					resource.TestCheckResourceAttr(address, "secret_wo_version", "2"),
 				),
 			},
 			{
 				ResourceName: address, ImportState: true, ImportStateVerify: true,
-				ImportStateVerifyIgnore: []string{"secret_version"},
+				ImportStateVerifyIgnore: []string{"secret_wo_version"},
 			},
 		},
 	})

@@ -87,11 +87,11 @@ func (r *{{.Variable}}Resource) Create(ctx context.Context, req resource.CreateR
         resp.Diagnostics.AddError("Create {{.Label}}", err.Error())
         return
     }
-    if result.JSON200 == nil || !result.JSON200.Success || {{invalidID .ID "result.JSON200.Data"}} {
+    if result.JSON200 == nil || {{if .CreateEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .CreateEnvelope)}} {
         resp.Diagnostics.AddError("Create {{.Label}}", "Arcane did not return a successful response.")
         return
     }
-    plan.setRemote(result.JSON200.Data)
+    plan.setRemote({{responseData .CreateEnvelope}})
     resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -127,11 +127,11 @@ func (r *{{.Variable}}Resource) Read(ctx context.Context, req resource.ReadReque
         resp.Diagnostics.AddError("Read {{.Label}}", err.Error())
         return
     }
-    if result.JSON200 == nil || !result.JSON200.Success || {{invalidID .ID "result.JSON200.Data"}} {
+    if result.JSON200 == nil || {{if .ReadEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .ReadEnvelope)}} {
         resp.Diagnostics.AddError("Read {{.Label}}", "Arcane did not return a successful response.")
         return
     }
-    state.setRemote(result.JSON200.Data)
+    state.setRemote({{responseData .ReadEnvelope}})
     resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
     {{end}}
 }
@@ -174,11 +174,11 @@ func (r *{{.Variable}}Resource) Update(ctx context.Context, req resource.UpdateR
         resp.Diagnostics.AddError("Update {{.Label}}", err.Error())
         return
     }
-    if result.JSON200 == nil || !result.JSON200.Success || {{invalidID .ID "result.JSON200.Data"}} {
+    if result.JSON200 == nil || {{if .UpdateEnvelope}}!result.JSON200.Success || {{end}}{{invalidID .ID (responseData .UpdateEnvelope)}} {
         resp.Diagnostics.AddError("Update {{.Label}}", "Arcane did not return a successful response.")
         return
     }
-    plan.setRemote(result.JSON200.Data)
+    plan.setRemote({{responseData .UpdateEnvelope}})
     resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -186,7 +186,7 @@ func (r *{{.Variable}}Resource) Delete(ctx context.Context, req resource.DeleteR
     var state {{.Variable}}Model
     resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
     if resp.Diagnostics.HasError() { return }
-    result, err := r.client.{{method .Operations.Delete}}WithResponse(ctx, state.ID.ValueString())
+    result, err := r.client.{{method .Operations.Delete}}WithResponse(ctx, state.ID.ValueString(){{if .DeleteQuery}}, nil{{end}})
     if err == nil && result.StatusCode() == http.StatusNotFound { return }
     if err = shared.CheckAPIResponse("delete {{.Label}}", result, err); err != nil {
         resp.Diagnostics.AddError("Delete {{.Label}}", err.Error())

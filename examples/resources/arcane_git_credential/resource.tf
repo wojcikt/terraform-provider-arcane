@@ -5,9 +5,9 @@ variable "git_token" {
 }
 
 resource "arcane_git_credential" "deploy" {
-  name           = "GitHub deploy"
-  host           = "github.com"
-  auth_type      = "http"
-  token          = var.git_token
-  secret_version = 1
+  name              = "GitHub deploy"
+  host              = "github.com"
+  auth_type         = "http"
+  token_wo          = var.git_token
+  secret_wo_version = 1
 }

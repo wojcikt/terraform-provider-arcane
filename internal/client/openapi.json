@@ -185,6 +185,224 @@
         ]
       }
     },
+    "/backups/s3": {
+      "post": {
+        "operationId": "create-s3-destination",
+        "summary": "Create S3 destination",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/S3Destination"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S3Destination"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "S3 Destinations"
+        ]
+      }
+    },
+    "/backups/s3/{id}": {
+      "delete": {
+        "operationId": "delete-s3-destination",
+        "summary": "Delete S3 destination",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "S3 destination ID",
+            "required": true,
+            "schema": {
+              "description": "S3 destination ID",
+              "type": "string"
+            }
+          },
+          {
+            "name": "localOnly",
+            "in": "query",
+            "description": "Drop backup records for the destination, here and on remote environments, without contacting the bucket",
+            "schema": {
+              "description": "Drop backup records for the destination, here and on remote environments, without contacting the bucket",
+              "type": "boolean"
+            },
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMessageResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "S3 Destinations"
+        ]
+      },
+      "get": {
+        "operationId": "get-s3-destination",
+        "summary": "Get S3 destination",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "S3 destination ID",
+            "required": true,
+            "schema": {
+              "description": "S3 destination ID",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseS3Destination"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "S3 Destinations"
+        ]
+      },
+      "patch": {
+        "operationId": "update-s3-destination",
+        "summary": "Update S3 destination",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "S3 destination ID",
+            "required": true,
+            "schema": {
+              "description": "S3 destination ID",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/S3Destination"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/S3Destination"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "tags": [
+          "S3 Destinations"
+        ]
+      }
+    },
     "/gitops/credentials": {
       "get": {
         "operationId": "listGitCredentials",
@@ -823,6 +1041,53 @@
           "success"
         ]
       },
+      "ApiResponseS3Destination": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "http://localhost:/api/schemas/ApiResponseS3Destination.json"
+            ],
+            "readOnly": true
+          },
+          "data": {
+            "description": "Response data",
+            "$ref": "#/components/schemas/S3Destination"
+          },
+          "environments": {
+            "description": "Per-environment data behind a multi-environment response",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentDataS3Destination"
+            }
+          },
+          "failedEnvironments": {
+            "description": "Environments whose results are missing from a multi-environment response",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentFailure"
+            }
+          },
+          "success": {
+            "description": "Whether the request was successful",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "success"
+        ]
+      },
       "ContainerHostConfig": {
         "type": "object",
         "properties": {
@@ -1379,6 +1644,24 @@
           "environment"
         ]
       },
+      "EnvironmentDataS3Destination": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Data reported by the environment",
+            "$ref": "#/components/schemas/S3Destination"
+          },
+          "environment": {
+            "description": "Environment the data came from",
+            "$ref": "#/components/schemas/EnvironmentRef"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "environment"
+        ]
+      },
       "EnvironmentFailure": {
         "type": "object",
         "properties": {
@@ -1859,6 +2142,82 @@
           "currentPage",
           "itemsPerPage",
           "hasNextPage"
+        ]
+      },
+      "S3Destination": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "http://localhost:/api/schemas/S3Destination.json"
+            ],
+            "readOnly": true
+          },
+          "accessKeyId": {
+            "description": "Access key ID; must not be empty",
+            "type": "string"
+          },
+          "bucket": {
+            "description": "Bucket that stores the backups; must not be empty",
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "endpoint": {
+            "description": "S3-compatible host and optional port, empty for AWS S3; an http:// or https:// prefix is replaced per useSsl",
+            "type": "string"
+          },
+          "forcePathStyle": {
+            "description": "Put the bucket in the path, as most self-hosted stores need; false uses virtual-hosted style",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "name": {
+            "description": "Display name of the destination; must not be empty",
+            "type": "string",
+            "minLength": 1
+          },
+          "prefix": {
+            "description": "Key prefix for Arcane's backups in the bucket; leading and trailing slashes are dropped",
+            "type": "string"
+          },
+          "region": {
+            "description": "Bucket region; required when endpoint is empty, otherwise empty signs requests for us-east-1",
+            "type": "string"
+          },
+          "secretAccessKey": {
+            "description": "Stored encrypted; required on create, empty on update keeps it if no connection field changes",
+            "type": "string",
+            "writeOnly": true
+          },
+          "secretConfigured": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "useSsl": {
+            "description": "https or http for a custom endpoint; AWS S3 (no endpoint) always uses https",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "createdAt",
+          "id",
+          "secretConfigured"
         ]
       }
     },

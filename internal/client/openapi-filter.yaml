@@ -9,6 +9,10 @@ inverseOperationIds:
   - getGitRepository
   - updateGitRepository
   - deleteGitRepository
+  - create-s3-destination
+  - get-s3-destination
+  - update-s3-destination
+  - delete-s3-destination
 
 unusedComponents:
   - schemas

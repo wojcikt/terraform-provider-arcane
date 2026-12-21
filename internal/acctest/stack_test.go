@@ -16,6 +16,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/modules/garage"
 	tcnetwork "github.com/testcontainers/testcontainers-go/network"
 	"github.com/testcontainers/testcontainers-go/wait"
 	"golang.org/x/crypto/ssh"
@@ -38,7 +39,30 @@ func startStack(t *testing.T) gitSSHKeys {
 	keys := generateGitSSHKeys(t)
 	net := startArcane(t)
 	startGitServer(t, net, keys.authorizedKey)
+	startGarage(t, net)
 	return keys
+}
+
+func startGarage(t *testing.T, net *testcontainers.DockerNetwork) {
+	t.Helper()
+	store, err := garage.Run(context.Background(), "dxflrs/garage:v2.4.1",
+		garage.WithBucket("arcane-backups"),
+		garage.WithRegion("us-east-1"),
+		tcnetwork.WithNetwork([]string{"garage"}, net),
+		testcontainers.WithHostConfigModifier(func(c *container.HostConfig) {
+			c.PortBindings = loopbackBindings("3900/tcp")
+		}),
+	)
+	if store != nil {
+		testcontainers.CleanupContainer(t, store, testcontainers.StopTimeout(0))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TF_VAR_s3_access_key_id", store.AccessKey())
+	t.Setenv("TF_VAR_s3_secret_access_key", store.SecretKey())
+	t.Setenv("TF_VAR_s3_bucket", store.Bucket())
+	t.Setenv("TF_VAR_s3_region", store.Region())
 }
 
 func generateGitSSHKeys(t *testing.T) gitSSHKeys {

@@ -12,13 +12,13 @@ func TestRepositoryAuthentication(t *testing.T) {
 	t.Parallel()
 
 	inline := gitRepositoryModel{
-		AuthType:      types.StringValue("http"),
-		Username:      types.StringValue("git"),
-		URL:           types.StringValue("https://git.example.com/repo"),
-		SecretVersion: types.Int64Value(1),
+		AuthType:        types.StringValue("http"),
+		Username:        types.StringValue("git"),
+		URL:             types.StringValue("https://git.example.com/repo"),
+		SecretWoVersion: types.Int64Value(1),
 	}
 	config := inline
-	config.Token = types.StringValue("new-token")
+	config.TokenWo = types.StringValue("new-token")
 
 	t.Run("defaults to public when authentication is omitted", func(t *testing.T) {
 		t.Parallel()
@@ -62,7 +62,7 @@ func TestRepositoryAuthentication(t *testing.T) {
 	t.Run("rotation sends the new token", func(t *testing.T) {
 		t.Parallel()
 		plan := inline
-		plan.SecretVersion = types.Int64Value(2)
+		plan.SecretWoVersion = types.Int64Value(2)
 		var body client.GitRepository
 		changed, err := prepareRequest(config, plan, inline, false, &body)
 		if err != nil || !changed || body.Token == nil || *body.Token != "new-token" {

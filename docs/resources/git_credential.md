@@ -4,14 +4,14 @@ page_title: "arcane_git_credential Resource - arcane"
 subcategory: ""
 description: |-
   Manages a Git credential shared by repositories on the same host. Requires Terraform 1.11 or later for write-only inputs.
-  Change secret_version to rotate the secret or HTTP username. To change the host or authentication type of a credential in use, create a credential with a different name, relink its repositories, then remove the old credential.
+  Change secret_wo_version to rotate the secret or HTTP username. To change the host or authentication type of a credential in use, create a credential with a different name, relink its repositories, then remove the old credential.
 ---
 
 # arcane_git_credential (Resource)
 
 Manages a Git credential shared by repositories on the same host. Requires Terraform 1.11 or later for write-only inputs.
 
-Change `secret_version` to rotate the secret or HTTP username. To change the host or authentication type of a credential in use, create a credential with a different name, relink its repositories, then remove the old credential.
+Change `secret_wo_version` to rotate the secret or HTTP username. To change the host or authentication type of a credential in use, create a credential with a different name, relink its repositories, then remove the old credential.
 
 ## Example Usage
 
@@ -23,11 +23,11 @@ variable "git_token" {
 }
 
 resource "arcane_git_credential" "deploy" {
-  name           = "GitHub deploy"
-  host           = "github.com"
-  auth_type      = "http"
-  token          = var.git_token
-  secret_version = 1
+  name              = "GitHub deploy"
+  host              = "github.com"
+  auth_type         = "http"
+  token_wo          = var.git_token
+  secret_wo_version = 1
 }
 ```
 
@@ -44,11 +44,11 @@ resource "arcane_git_credential" "deploy" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `secret_version` (Number) Version of the write-only inputs. Change this value to rotate the credential.
-- `ssh_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) SSH private key. Write-only. Required when creating or rotating SSH credentials.
-- `ssh_key_passphrase` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Optional SSH private key passphrase. Write-only. Change `secret_version` to update it.
-- `token` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) HTTP token or password. Write-only. Required when creating or rotating HTTP credentials.
-- `username` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) HTTP username. Write-only. Change `secret_version` to update it.
+- `secret_wo_version` (Number) Version of the write-only inputs. Change this value to rotate the credential.
+- `ssh_key_passphrase_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Optional SSH private key passphrase. Change `secret_wo_version` to update it.
+- `ssh_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) SSH private key. Write-only. Required when creating or rotating SSH credentials.
+- `token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) HTTP token or password. Write-only. Required when creating or rotating HTTP credentials.
+- `username_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) HTTP username. Change `secret_wo_version` to update it.
 
 ### Read-Only
 
