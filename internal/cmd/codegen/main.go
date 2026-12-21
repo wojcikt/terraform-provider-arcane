@@ -43,10 +43,12 @@ type operations struct {
 }
 
 type dataSourceSpec struct {
-	ResponseType string `yaml:"response_type"`
-	Description  string
-	Read         string
-	Attributes   []attribute
+	ResponseType   string `yaml:"response_type"`
+	Scope          string `yaml:"scope"`
+	ReadCollection bool   `yaml:"read_collection"`
+	Description    string
+	Read           string
+	Attributes     []attribute
 }
 
 type attribute struct {
@@ -578,6 +580,31 @@ func dataSourceData(name string, spec dataSourceSpec, api *apiSpec) (templateDat
 	if err != nil {
 		return d, err
 	}
+	if spec.ReadCollection {
+		if !read.Envelope || spec.Scope != "" || strings.Contains(read.Path, "{") {
+			return d, fmt.Errorf("collection reads require an envelope and cannot have a scope or path parameters")
+		}
+		read.Data = api.resolve(object(read.Data["items"]))
+	}
+	if spec.Scope != "" {
+		for _, attr := range d.Attributes {
+			if attr.Name == spec.Scope {
+				d.Scope = attr
+			}
+		}
+		if d.Scope.Name == "" || d.Scope.Mode != "required" || d.Scope.Type != "string" || d.Scope.Name == "id" {
+			return d, fmt.Errorf("scope must be a required string attribute other than id")
+		}
+	}
+	expectedParams := 1
+	if spec.ReadCollection {
+		expectedParams = 0
+	} else if spec.Scope != "" {
+		expectedParams = 2
+	}
+	if strings.Count(read.Path, "{") != expectedParams {
+		return d, fmt.Errorf("read path %q must have %d path parameters", read.Path, expectedParams)
+	}
 	if read.Data["properties"] == nil || read.DataType != d.ResponseType {
 		return d, fmt.Errorf("expected %s response data, got %q", d.ResponseType, read.DataType)
 	}
@@ -585,11 +612,15 @@ func dataSourceData(name string, spec dataSourceSpec, api *apiSpec) (templateDat
 		if attr.UseStateForUnknown {
 			return d, fmt.Errorf("%s: use_state_for_unknown is only supported for resources", attr.Name)
 		}
-		if attr.Name != "id" && attr.Mode != "computed" {
-			return d, fmt.Errorf("%s: data source attributes other than id must be computed", attr.Name)
+		if attr.Name != "id" && attr.Name != spec.Scope && attr.Mode != "computed" {
+			return d, fmt.Errorf("%s: data source attributes other than id and scope must be computed", attr.Name)
+		}
+		if attr.Name != spec.Scope && attr.Read == "" {
+			return d, fmt.Errorf("%s: data source attributes require a read mapping", attr.Name)
 		}
 	}
 	d.Operations.Read = spec.Read
+	d.Operations.ReadCollection = spec.ReadCollection
 	d.ReadEnvelope = read.Envelope
 	return d, validateMappings(d, nil, read)
 }

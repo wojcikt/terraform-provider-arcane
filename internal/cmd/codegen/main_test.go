@@ -5,8 +5,43 @@ import (
 	"go/token"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
+
+func TestDataSourceMappings(t *testing.T) {
+	api, err := readAPI("../../client/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := attribute{Name: "id", Type: "string", Mode: "required", Read: "string_ptr"}
+	scope := attribute{Name: "environment_id", Type: "string", Mode: "required"}
+	credentialID := attribute{Name: "id", Type: "string", Mode: "required", Read: "string"}
+	tests := []struct {
+		name string
+		spec dataSourceSpec
+		err  string
+	}{
+		{name: "direct", spec: dataSourceSpec{ResponseType: "GitRepository", Read: "getGitRepository", Attributes: []attribute{id}}},
+		{name: "scoped", spec: dataSourceSpec{ResponseType: "GitOpsSync", Read: "getGitOpsSync", Scope: "environment_id", Attributes: []attribute{id, scope}}},
+		{name: "collection", spec: dataSourceSpec{ResponseType: "GitCredential", Read: "listGitCredentials", ReadCollection: true, Attributes: []attribute{credentialID}}},
+		{name: "missing scope", spec: dataSourceSpec{ResponseType: "GitOpsSync", Read: "getGitOpsSync", Attributes: []attribute{id}}, err: "path parameters"},
+		{name: "unknown scope", spec: dataSourceSpec{ResponseType: "GitOpsSync", Read: "getGitOpsSync", Scope: "missing", Attributes: []attribute{id}}, err: "scope must be"},
+		{name: "collection with path", spec: dataSourceSpec{ResponseType: "GitRepository", Read: "getGitRepository", ReadCollection: true, Attributes: []attribute{id}}, err: "collection reads"},
+		{name: "unmapped output", spec: dataSourceSpec{ResponseType: "GitRepository", Read: "getGitRepository", Attributes: []attribute{id, {Name: "name", Type: "string", Mode: "computed"}}}, err: "require a read mapping"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := dataSourceData("example", test.spec, api)
+			if test.err == "" && err != nil {
+				t.Fatal(err)
+			}
+			if test.err != "" && (err == nil || !strings.Contains(err.Error(), test.err)) {
+				t.Fatalf("error = %v, want %q", err, test.err)
+			}
+		})
+	}
+}
 
 func TestRenderCleansImports(t *testing.T) {
 	data := templateData{
