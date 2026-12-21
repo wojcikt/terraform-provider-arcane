@@ -8,6 +8,7 @@ import (
 	"github.com/wojcikt/terraform-provider-arcane/internal/provider/backup_s3_destination"
 	"github.com/wojcikt/terraform-provider-arcane/internal/provider/git_credential"
 	"github.com/wojcikt/terraform-provider-arcane/internal/provider/git_repository"
+	"github.com/wojcikt/terraform-provider-arcane/internal/provider/gitops_sync"
 )
 
 func generatedResources() []func() resource.Resource {
@@ -15,6 +16,7 @@ func generatedResources() []func() resource.Resource {
 		backup_s3_destination.NewBackupS3DestinationResource,
 		git_credential.NewGitCredentialResource,
 		git_repository.NewGitRepositoryResource,
+		gitops_sync.NewGitOpsSyncResource,
 	}
 }
 

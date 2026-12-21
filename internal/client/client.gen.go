@@ -34,6 +34,57 @@ func (e GitCredentialInputAuthType) Valid() bool {
 	}
 }
 
+// Defines values for GitOpsDriftStatus.
+const (
+	Both          GitOpsDriftStatus = "both"
+	Configuration GitOpsDriftStatus = "configuration"
+	InSync        GitOpsDriftStatus = "in_sync"
+	Runtime       GitOpsDriftStatus = "runtime"
+	Unknown       GitOpsDriftStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the GitOpsDriftStatus enum.
+func (e GitOpsDriftStatus) Valid() bool {
+	switch e {
+	case Both:
+		return true
+	case Configuration:
+		return true
+	case InSync:
+		return true
+	case Runtime:
+		return true
+	case Unknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitOpsSyncRedeployPolicy.
+const (
+	GitOpsSyncRedeployPolicyAlways  GitOpsSyncRedeployPolicy = "always"
+	GitOpsSyncRedeployPolicyEmpty   GitOpsSyncRedeployPolicy = ""
+	GitOpsSyncRedeployPolicyNever   GitOpsSyncRedeployPolicy = "never"
+	GitOpsSyncRedeployPolicyRunning GitOpsSyncRedeployPolicy = "running"
+)
+
+// Valid indicates whether the value is a known member of the GitOpsSyncRedeployPolicy enum.
+func (e GitOpsSyncRedeployPolicy) Valid() bool {
+	switch e {
+	case GitOpsSyncRedeployPolicyAlways:
+		return true
+	case GitOpsSyncRedeployPolicyEmpty:
+		return true
+	case GitOpsSyncRedeployPolicyNever:
+		return true
+	case GitOpsSyncRedeployPolicyRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GitRepositoryAuthType.
 const (
 	GitRepositoryAuthTypeHttp GitRepositoryAuthType = "http"
@@ -118,6 +169,26 @@ type ApiResponseGitCredential struct {
 
 	// Environments Per-environment data behind a multi-environment response
 	Environments nullable.Nullable[[]EnvironmentDataGitCredential] `json:"environments,omitempty"`
+
+	// FailedEnvironments Environments whose results are missing from a multi-environment response
+	FailedEnvironments nullable.Nullable[[]EnvironmentFailure] `json:"failedEnvironments,omitempty"`
+
+	// Success Whether the request was successful
+	Success bool `json:"success"`
+}
+
+// ApiResponseGitOpsSync defines model for ApiResponseGitOpsSync.
+type ApiResponseGitOpsSync struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: http://localhost:/api/schemas/ApiResponseGitOpsSync.json
+	Schema *string `json:"$schema,omitempty"`
+
+	// Data Response data
+	Data GitOpsSync `json:"data"`
+
+	// Environments Per-environment data behind a multi-environment response
+	Environments nullable.Nullable[[]EnvironmentDataGitOpsSync] `json:"environments,omitempty"`
 
 	// FailedEnvironments Environments whose results are missing from a multi-environment response
 	FailedEnvironments nullable.Nullable[[]EnvironmentFailure] `json:"failedEnvironments,omitempty"`
@@ -352,6 +423,15 @@ type EnvironmentDataGitCredential struct {
 	Environment EnvironmentRef `json:"environment"`
 }
 
+// EnvironmentDataGitOpsSync defines model for EnvironmentDataGitOpsSync.
+type EnvironmentDataGitOpsSync struct {
+	// Data Data reported by the environment
+	Data GitOpsSync `json:"data"`
+
+	// Environment Environment the data came from
+	Environment EnvironmentRef `json:"environment"`
+}
+
 // EnvironmentDataGitRepository defines model for EnvironmentDataGitRepository.
 type EnvironmentDataGitRepository struct {
 	// Data Data reported by the environment
@@ -485,6 +565,136 @@ type GitCredentialInput struct {
 
 // GitCredentialInputAuthType HTTPS or SSH, immutable
 type GitCredentialInputAuthType string
+
+// GitOpsDrift defines model for GitOpsDrift.
+type GitOpsDrift struct {
+	CheckedAt     time.Time                   `json:"checkedAt"`
+	Configuration nullable.Nullable[[]string] `json:"configuration"`
+	Runtime       nullable.Nullable[[]string] `json:"runtime"`
+	Status        GitOpsDriftStatus           `json:"status"`
+}
+
+// GitOpsDriftStatus defines model for GitOpsDrift.Status.
+type GitOpsDriftStatus string
+
+// GitOpsSync defines model for GitOpsSync.
+type GitOpsSync struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: http://localhost:/api/schemas/GitOpsSync.json
+	Schema *string `json:"$schema,omitempty"`
+
+	// AutoSync Run the sync on its interval; defaults to false, or true for a backup or bidirectional sync
+	AutoSync *bool `json:"autoSync,omitempty"`
+
+	// BackupDirectory Repository directory for the project files, not the root; required for backup and bidirectional syncs only, ignored on update
+	BackupDirectory     *string `json:"backupDirectory,omitempty"`
+	BackupFailureReason *string `json:"backupFailureReason,omitempty"`
+
+	// BackupOnSave Run the sync when project files are saved in Arcane; defaults to true, backup and bidirectional syncs only
+	BackupOnSave *bool `json:"backupOnSave,omitempty"`
+
+	// BackupPaths Project-relative files and directories included in the sync; backup and bidirectional syncs only
+	BackupPaths   nullable.Nullable[[]string] `json:"backupPaths,omitempty"`
+	BackupPending *bool                       `json:"backupPending,omitempty"`
+	BackupState   *string                     `json:"backupState,omitempty"`
+
+	// Branch Branch to sync from or back up to; required on create
+	Branch *string `json:"branch,omitempty"`
+
+	// CommitMessage Pushed commit subject; {project} and {user} are replaced; empty uses the default; backup and bidirectional syncs only
+	CommitMessage *string `json:"commitMessage,omitempty"`
+
+	// ComposeOverridePath Repository path of a compose override file; empty auto-detects one beside the compose file
+	ComposeOverridePath *string `json:"composeOverridePath,omitempty"`
+
+	// ComposePath Compose file path in the repository; required for a deploy sync, set by Arcane for a backup or bidirectional sync
+	ComposePath *string      `json:"composePath,omitempty"`
+	CreatedAt   *time.Time   `json:"createdAt,omitempty"`
+	Drift       *GitOpsDrift `json:"drift,omitempty"`
+
+	// EnvContent KEY=VALUE lines merged over the repository .env on every deploy sync
+	EnvContent    *string `json:"envContent,omitempty"`
+	EnvironmentId *string `json:"environmentId,omitempty"`
+
+	// EnvironmentName Display name of the environment the sync belongs to
+	EnvironmentName *string    `json:"environmentName,omitempty"`
+	Id              *string    `json:"id,omitempty"`
+	LastBackupAt    *time.Time `json:"lastBackupAt,omitempty"`
+	LastSyncAt      *time.Time `json:"lastSyncAt,omitempty"`
+	LastSyncCommit  *string    `json:"lastSyncCommit,omitempty"`
+	LastSyncError   *string    `json:"lastSyncError,omitempty"`
+	LastSyncStatus  *string    `json:"lastSyncStatus,omitempty"`
+
+	// MaxSyncBinarySize Max binary bytes, 0 for unlimited. gitSyncMaxBinarySizeMb overrides this except in bidirectional syncs (0 only).
+	MaxSyncBinarySize *int64 `json:"maxSyncBinarySize,omitempty"`
+
+	// MaxSyncFiles Max files a directory sync or backup copies, 0 for no limit. Configured gitSyncMaxFiles takes precedence.
+	MaxSyncFiles *int64 `json:"maxSyncFiles,omitempty"`
+
+	// MaxSyncTotalSize Max total bytes a directory sync or backup copies, 0 for no limit. Configured gitSyncMaxTotalSizeMb takes precedence.
+	MaxSyncTotalSize *int64 `json:"maxSyncTotalSize,omitempty"`
+
+	// Mode deploy (default) applies the repository to the project, backup commits the project to it, bidirectional does both; ignored on update
+	Mode *string `json:"mode,omitempty"`
+
+	// Name Display name of the sync; required on create
+	Name *string `json:"name,omitempty"`
+
+	// PreDeployEnv KEY=VALUE lines in .env format, passed to the pre-deploy script as environment variables
+	PreDeployEnv *string `json:"preDeployEnv,omitempty"`
+
+	// PreDeployExtraMounts Extra bind mounts for the pre-deploy runner, one src:target[:ro|:rw] per line, both paths absolute
+	PreDeployExtraMounts   *string    `json:"preDeployExtraMounts,omitempty"`
+	PreDeployLastRunAt     *time.Time `json:"preDeployLastRunAt,omitempty"`
+	PreDeployLastRunOutput *string    `json:"preDeployLastRunOutput,omitempty"`
+	PreDeployLastRunStatus *string    `json:"preDeployLastRunStatus,omitempty"`
+
+	// PreDeployNetworkMode Network mode of the pre-deploy runner: none (default), bridge, host or a network name
+	PreDeployNetworkMode *string `json:"preDeployNetworkMode,omitempty"`
+
+	// PreDeployRunnerImage Image that runs the pre-deploy script; empty uses the lifecycleDefaultRunnerImage setting
+	PreDeployRunnerImage *string `json:"preDeployRunnerImage,omitempty"`
+
+	// PreDeployScriptPath Script run in a throwaway container before each deploy, relative to the project; needs lifecycleEnabled and syncDirectory
+	PreDeployScriptPath *string `json:"preDeployScriptPath,omitempty"`
+
+	// PreDeployTimeoutSec Pre-deploy script timeout in seconds, default 60; at least 1 and at most the lifecycleMaxTimeoutSec setting
+	PreDeployTimeoutSec *int64 `json:"preDeployTimeoutSec,omitempty"`
+
+	// ProjectId Existing project: required for a backup or bidirectional sync, optional for a deploy sync to adopt it; ignored on update
+	ProjectId *string `json:"projectId,omitempty"`
+
+	// ProjectName Project or swarm stack name the sync deploys; defaults to name, or the project's name if projectId is set
+	ProjectName *string `json:"projectName,omitempty"`
+
+	// PullImageAfterSync Pull the project images after a sync that changed files when no redeploy follows
+	PullImageAfterSync *bool `json:"pullImageAfterSync,omitempty"`
+
+	// RedeployAfterSync Shorthand for redeployPolicy "always" when redeployPolicy is omitted
+	RedeployAfterSync *bool `json:"redeployAfterSync,omitempty"`
+
+	// RedeployPolicy running (default); never: files only; always: even if stopped, manual/webhook even if unchanged
+	RedeployPolicy *GitOpsSyncRedeployPolicy `json:"redeployPolicy,omitempty"`
+	Repository     *GitRepository            `json:"repository,omitempty"`
+
+	// RepositoryId ID of the Git repository to use; required on create
+	RepositoryId *string `json:"repositoryId,omitempty"`
+
+	// SyncDirectory Copy the compose file's whole directory, not only compose, override and .env; bidirectional also pulls files outside backupPaths
+	SyncDirectory *bool `json:"syncDirectory,omitempty"`
+
+	// SyncInterval Minutes between automatic syncs; defaults to 60, or 5 for a backup or bidirectional sync
+	SyncInterval *int64  `json:"syncInterval,omitempty"`
+	SyncedFiles  *string `json:"syncedFiles,omitempty"`
+
+	// TargetType What the sync deploys: project (default) or, for a deploy sync only, swarm_stack, which takes no projectId or pre-deploy script
+	TargetType *string    `json:"targetType,omitempty"`
+	UpdatedAt  *time.Time `json:"updatedAt,omitempty"`
+}
+
+// GitOpsSyncRedeployPolicy running (default); never: files only; always: even if stopped, manual/webhook even if unchanged
+type GitOpsSyncRedeployPolicy string
 
 // GitRepository defines model for GitRepository.
 type GitRepository struct {
@@ -690,11 +900,23 @@ type ListContainersParams struct {
 	IncludeHidden *bool `form:"includeHidden,omitempty" json:"includeHidden,omitempty"`
 }
 
+// DeleteGitOpsSyncParams defines parameters for DeleteGitOpsSync.
+type DeleteGitOpsSyncParams struct {
+	// RemoveStack Also remove the swarm stack a swarm_stack sync deployed
+	RemoveStack *bool `form:"removeStack,omitempty" json:"removeStack,omitempty"`
+}
+
 // DeleteS3DestinationParams defines parameters for DeleteS3Destination.
 type DeleteS3DestinationParams struct {
 	// LocalOnly Drop backup records for the destination, here and on remote environments, without contacting the bucket
 	LocalOnly *bool `form:"localOnly,omitempty" json:"localOnly,omitempty"`
 }
+
+// CreateGitOpsSyncJSONRequestBody defines body for CreateGitOpsSync for application/json ContentType.
+type CreateGitOpsSyncJSONRequestBody = GitOpsSync
+
+// UpdateGitOpsSyncJSONRequestBody defines body for UpdateGitOpsSync for application/json ContentType.
+type UpdateGitOpsSyncJSONRequestBody = GitOpsSync
 
 // CreateS3DestinationJSONRequestBody defines body for CreateS3Destination for application/json ContentType.
 type CreateS3DestinationJSONRequestBody = S3Destination
@@ -794,6 +1016,56 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /agents/{id}/containers (the `ListContainers` operationId).
 	ListContainers(ctx context.Context, id string, params *ListContainersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateGitOpsSyncWithBody Create a GitOps sync
+	//
+	// Create a new GitOps sync configuration for an environment.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /agents/{id}/gitops/syncs (the `CreateGitOpsSync` operationId).
+	CreateGitOpsSyncWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateGitOpsSync Create a GitOps sync
+	//
+	// Create a new GitOps sync configuration for an environment.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /agents/{id}/gitops/syncs (the `CreateGitOpsSync` operationId).
+	CreateGitOpsSync(ctx context.Context, id string, body CreateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteGitOpsSync Delete a GitOps sync
+	//
+	// Delete a GitOps sync configuration by ID.
+	//
+	// Corresponds with DELETE /agents/{id}/gitops/syncs/{syncId} (the `DeleteGitOpsSync` operationId).
+	DeleteGitOpsSync(ctx context.Context, id string, syncId string, params *DeleteGitOpsSyncParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetGitOpsSync Get a GitOps sync
+	//
+	// Get a GitOps sync by ID.
+	//
+	// Corresponds with GET /agents/{id}/gitops/syncs/{syncId} (the `GetGitOpsSync` operationId).
+	GetGitOpsSync(ctx context.Context, id string, syncId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateGitOpsSyncWithBody Update a GitOps sync
+	//
+	// Update an existing GitOps sync configuration.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
+	UpdateGitOpsSyncWithBody(ctx context.Context, id string, syncId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateGitOpsSync Update a GitOps sync
+	//
+	// Update an existing GitOps sync configuration.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
+	UpdateGitOpsSync(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateS3DestinationWithBody Create S3 destination
 	//
@@ -948,6 +1220,116 @@ type ClientInterface interface {
 // Corresponds with GET /agents/{id}/containers (the `ListContainers` operationId).
 func (c *Client) ListContainers(ctx context.Context, id string, params *ListContainersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListContainersRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateGitOpsSyncWithBody Create a GitOps sync
+//
+// Create a new GitOps sync configuration for an environment.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /agents/{id}/gitops/syncs (the `CreateGitOpsSync` operationId).
+func (c *Client) CreateGitOpsSyncWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateGitOpsSyncRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateGitOpsSync Create a GitOps sync
+//
+// Create a new GitOps sync configuration for an environment.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /agents/{id}/gitops/syncs (the `CreateGitOpsSync` operationId).
+func (c *Client) CreateGitOpsSync(ctx context.Context, id string, body CreateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateGitOpsSyncRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteGitOpsSync Delete a GitOps sync
+//
+// Delete a GitOps sync configuration by ID.
+//
+// Corresponds with DELETE /agents/{id}/gitops/syncs/{syncId} (the `DeleteGitOpsSync` operationId).
+func (c *Client) DeleteGitOpsSync(ctx context.Context, id string, syncId string, params *DeleteGitOpsSyncParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteGitOpsSyncRequest(c.Server, id, syncId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetGitOpsSync Get a GitOps sync
+//
+// Get a GitOps sync by ID.
+//
+// Corresponds with GET /agents/{id}/gitops/syncs/{syncId} (the `GetGitOpsSync` operationId).
+func (c *Client) GetGitOpsSync(ctx context.Context, id string, syncId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetGitOpsSyncRequest(c.Server, id, syncId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateGitOpsSyncWithBody Update a GitOps sync
+//
+// Update an existing GitOps sync configuration.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
+func (c *Client) UpdateGitOpsSyncWithBody(ctx context.Context, id string, syncId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateGitOpsSyncRequestWithBody(c.Server, id, syncId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateGitOpsSync Update a GitOps sync
+//
+// Update an existing GitOps sync configuration.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
+func (c *Client) UpdateGitOpsSync(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateGitOpsSyncRequest(c.Server, id, syncId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1482,6 +1864,216 @@ func NewListContainersRequest(server string, id string, params *ListContainersPa
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewCreateGitOpsSyncRequest calls the generic CreateGitOpsSync builder with application/json body
+func NewCreateGitOpsSyncRequest(server string, id string, body CreateGitOpsSyncJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateGitOpsSyncRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewCreateGitOpsSyncRequestWithBody constructs an http.Request for the CreateGitOpsSync method, with any body, and a specified content type
+func NewCreateGitOpsSyncRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agents/" + pathParam0 + "/gitops/syncs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteGitOpsSyncRequest constructs an http.Request for the DeleteGitOpsSync method
+func NewDeleteGitOpsSyncRequest(server string, id string, syncId string, params *DeleteGitOpsSyncParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "syncId", syncId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agents/" + pathParam0 + "/gitops/syncs/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RemoveStack != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "removeStack", *params.RemoveStack, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetGitOpsSyncRequest constructs an http.Request for the GetGitOpsSync method
+func NewGetGitOpsSyncRequest(server string, id string, syncId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "syncId", syncId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agents/" + pathParam0 + "/gitops/syncs/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateGitOpsSyncRequest calls the generic UpdateGitOpsSync builder with application/json body
+func NewUpdateGitOpsSyncRequest(server string, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateGitOpsSyncRequestWithBody(server, id, syncId, "application/json", bodyReader)
+}
+
+// NewUpdateGitOpsSyncRequestWithBody constructs an http.Request for the UpdateGitOpsSync method, with any body, and a specified content type
+func NewUpdateGitOpsSyncRequestWithBody(server string, id string, syncId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "syncId", syncId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agents/" + pathParam0 + "/gitops/syncs/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -2051,6 +2643,60 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /agents/{id}/containers (the `ListContainers` operationId).
 	ListContainersWithResponse(ctx context.Context, id string, params *ListContainersParams, reqEditors ...RequestEditorFn) (*ListContainersResponse, error)
 
+	// CreateGitOpsSyncWithBodyWithResponse Create a GitOps sync
+	//
+	// Create a new GitOps sync configuration for an environment.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /agents/{id}/gitops/syncs (the `CreateGitOpsSync` operationId).
+	CreateGitOpsSyncWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateGitOpsSyncResponse, error)
+
+	// CreateGitOpsSyncWithResponse Create a GitOps sync
+	//
+	// Create a new GitOps sync configuration for an environment.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /agents/{id}/gitops/syncs (the `CreateGitOpsSync` operationId).
+	CreateGitOpsSyncWithResponse(ctx context.Context, id string, body CreateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateGitOpsSyncResponse, error)
+
+	// DeleteGitOpsSyncWithResponse Delete a GitOps sync
+	//
+	// Delete a GitOps sync configuration by ID.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /agents/{id}/gitops/syncs/{syncId} (the `DeleteGitOpsSync` operationId).
+	DeleteGitOpsSyncWithResponse(ctx context.Context, id string, syncId string, params *DeleteGitOpsSyncParams, reqEditors ...RequestEditorFn) (*DeleteGitOpsSyncResponse, error)
+
+	// GetGitOpsSyncWithResponse Get a GitOps sync
+	//
+	// Get a GitOps sync by ID.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /agents/{id}/gitops/syncs/{syncId} (the `GetGitOpsSync` operationId).
+	GetGitOpsSyncWithResponse(ctx context.Context, id string, syncId string, reqEditors ...RequestEditorFn) (*GetGitOpsSyncResponse, error)
+
+	// UpdateGitOpsSyncWithBodyWithResponse Update a GitOps sync
+	//
+	// Update an existing GitOps sync configuration.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
+	UpdateGitOpsSyncWithBodyWithResponse(ctx context.Context, id string, syncId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGitOpsSyncResponse, error)
+
+	// UpdateGitOpsSyncWithResponse Update a GitOps sync
+	//
+	// Update an existing GitOps sync configuration.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
+	UpdateGitOpsSyncWithResponse(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGitOpsSyncResponse, error)
+
 	// CreateS3DestinationWithBodyWithResponse Create S3 destination
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -2253,6 +2899,198 @@ func (r ListContainersResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListContainersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateGitOpsSyncResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApiResponseGitOpsSync
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateGitOpsSyncResponse) GetJSON200() *ApiResponseGitOpsSync {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r CreateGitOpsSyncResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateGitOpsSyncResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateGitOpsSyncResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateGitOpsSyncResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateGitOpsSyncResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteGitOpsSyncResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApiResponseMessageResponse
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteGitOpsSyncResponse) GetJSON200() *ApiResponseMessageResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r DeleteGitOpsSyncResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteGitOpsSyncResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteGitOpsSyncResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteGitOpsSyncResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteGitOpsSyncResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetGitOpsSyncResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApiResponseGitOpsSync
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetGitOpsSyncResponse) GetJSON200() *ApiResponseGitOpsSync {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetGitOpsSyncResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetGitOpsSyncResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetGitOpsSyncResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetGitOpsSyncResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetGitOpsSyncResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateGitOpsSyncResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApiResponseGitOpsSync
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateGitOpsSyncResponse) GetJSON200() *ApiResponseGitOpsSync {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r UpdateGitOpsSyncResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateGitOpsSyncResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateGitOpsSyncResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateGitOpsSyncResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateGitOpsSyncResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2898,6 +3736,96 @@ func (c *ClientWithResponses) ListContainersWithResponse(ctx context.Context, id
 	return ParseListContainersResponse(rsp)
 }
 
+// CreateGitOpsSyncWithBodyWithResponse Create a GitOps sync
+//
+// Create a new GitOps sync configuration for an environment.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /agents/{id}/gitops/syncs (the `CreateGitOpsSync` operationId).
+func (c *ClientWithResponses) CreateGitOpsSyncWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateGitOpsSyncResponse, error) {
+	rsp, err := c.CreateGitOpsSyncWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateGitOpsSyncResponse(rsp)
+}
+
+// CreateGitOpsSyncWithResponse Create a GitOps sync
+//
+// Create a new GitOps sync configuration for an environment.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /agents/{id}/gitops/syncs (the `CreateGitOpsSync` operationId).
+func (c *ClientWithResponses) CreateGitOpsSyncWithResponse(ctx context.Context, id string, body CreateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateGitOpsSyncResponse, error) {
+	rsp, err := c.CreateGitOpsSync(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateGitOpsSyncResponse(rsp)
+}
+
+// DeleteGitOpsSyncWithResponse Delete a GitOps sync
+//
+// Delete a GitOps sync configuration by ID.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /agents/{id}/gitops/syncs/{syncId} (the `DeleteGitOpsSync` operationId).
+func (c *ClientWithResponses) DeleteGitOpsSyncWithResponse(ctx context.Context, id string, syncId string, params *DeleteGitOpsSyncParams, reqEditors ...RequestEditorFn) (*DeleteGitOpsSyncResponse, error) {
+	rsp, err := c.DeleteGitOpsSync(ctx, id, syncId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteGitOpsSyncResponse(rsp)
+}
+
+// GetGitOpsSyncWithResponse Get a GitOps sync
+//
+// Get a GitOps sync by ID.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /agents/{id}/gitops/syncs/{syncId} (the `GetGitOpsSync` operationId).
+func (c *ClientWithResponses) GetGitOpsSyncWithResponse(ctx context.Context, id string, syncId string, reqEditors ...RequestEditorFn) (*GetGitOpsSyncResponse, error) {
+	rsp, err := c.GetGitOpsSync(ctx, id, syncId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetGitOpsSyncResponse(rsp)
+}
+
+// UpdateGitOpsSyncWithBodyWithResponse Update a GitOps sync
+//
+// Update an existing GitOps sync configuration.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
+func (c *ClientWithResponses) UpdateGitOpsSyncWithBodyWithResponse(ctx context.Context, id string, syncId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGitOpsSyncResponse, error) {
+	rsp, err := c.UpdateGitOpsSyncWithBody(ctx, id, syncId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateGitOpsSyncResponse(rsp)
+}
+
+// UpdateGitOpsSyncWithResponse Update a GitOps sync
+//
+// Update an existing GitOps sync configuration.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /agents/{id}/gitops/syncs/{syncId} (the `UpdateGitOpsSync` operationId).
+func (c *ClientWithResponses) UpdateGitOpsSyncWithResponse(ctx context.Context, id string, syncId string, body UpdateGitOpsSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGitOpsSyncResponse, error) {
+	rsp, err := c.UpdateGitOpsSync(ctx, id, syncId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateGitOpsSyncResponse(rsp)
+}
+
 // CreateS3DestinationWithBodyWithResponse Create S3 destination
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -3187,6 +4115,138 @@ func ParseListContainersResponse(rsp *http.Response) (*ListContainersResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ContainerPaginatedResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateGitOpsSyncResponse parses an HTTP response from a CreateGitOpsSyncWithResponse call
+func ParseCreateGitOpsSyncResponse(rsp *http.Response) (*CreateGitOpsSyncResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateGitOpsSyncResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApiResponseGitOpsSync
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteGitOpsSyncResponse parses an HTTP response from a DeleteGitOpsSyncWithResponse call
+func ParseDeleteGitOpsSyncResponse(rsp *http.Response) (*DeleteGitOpsSyncResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteGitOpsSyncResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApiResponseMessageResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetGitOpsSyncResponse parses an HTTP response from a GetGitOpsSyncWithResponse call
+func ParseGetGitOpsSyncResponse(rsp *http.Response) (*GetGitOpsSyncResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetGitOpsSyncResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApiResponseGitOpsSync
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateGitOpsSyncResponse parses an HTTP response from a UpdateGitOpsSyncWithResponse call
+func ParseUpdateGitOpsSyncResponse(rsp *http.Response) (*UpdateGitOpsSyncResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateGitOpsSyncResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApiResponseGitOpsSync
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

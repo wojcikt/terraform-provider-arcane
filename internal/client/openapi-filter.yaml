@@ -9,6 +9,10 @@ inverseOperationIds:
   - getGitRepository
   - updateGitRepository
   - deleteGitRepository
+  - createGitOpsSync
+  - getGitOpsSync
+  - updateGitOpsSync
+  - deleteGitOpsSync
   - create-s3-destination
   - get-s3-destination
   - update-s3-destination

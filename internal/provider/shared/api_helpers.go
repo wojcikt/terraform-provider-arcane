@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/wojcikt/terraform-provider-arcane/internal/client"
@@ -29,6 +31,16 @@ func SetString[T ~string](field **T, value string) {
 
 func SetNullableString[T ~string](field *nullable.Nullable[T], value string) {
 	field.Set(T(value))
+}
+
+// StringListValue converts an API string slice to a Terraform list.
+// Arcane may omit an empty list in its response.
+func StringListValue(values []string) types.List {
+	elements := make([]attr.Value, len(values))
+	for i, value := range values {
+		elements[i] = types.StringValue(value)
+	}
+	return types.ListValueMust(types.StringType, elements)
 }
 
 func CheckAPIResponse(operation string, response interface{ StatusCode() int }, err error) error {
