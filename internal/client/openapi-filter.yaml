@@ -18,6 +18,10 @@ inverseOperationIds:
   - get-s3-destination
   - update-s3-destination
   - delete-s3-destination
+  - listVariables
+  - createVariable
+  - updateVariable
+  - deleteVariable
   - get-environment-settings
   - update-environment-settings
 

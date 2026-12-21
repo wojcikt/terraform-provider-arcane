@@ -13,6 +13,7 @@ import (
 
 	"github.com/wojcikt/terraform-provider-arcane/internal/client"
 	"github.com/wojcikt/terraform-provider-arcane/internal/provider/environment_settings"
+	"github.com/wojcikt/terraform-provider-arcane/internal/provider/secret"
 )
 
 const (
@@ -142,10 +143,10 @@ func (p *ArcaneProvider) Configure(ctx context.Context, req provider.ConfigureRe
 
 // Resources returns the resources implemented by the provider.
 func (p *ArcaneProvider) Resources(_ context.Context) []func() resource.Resource {
-	return append(generatedResources(), environment_settings.NewResource)
+	return append(generatedResources(), environment_settings.NewResource, secret.NewResource)
 }
 
 // DataSources returns the data sources implemented by the provider.
 func (p *ArcaneProvider) DataSources(_ context.Context) []func() datasource.DataSource {
-	return generatedDataSources()
+	return append(generatedDataSources(), secret.NewDataSource)
 }

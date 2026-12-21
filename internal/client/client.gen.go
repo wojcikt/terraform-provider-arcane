@@ -277,6 +277,26 @@ type ApiResponseGitRepository struct {
 	Success bool `json:"success"`
 }
 
+// ApiResponseGlobalVariableMutationResponse defines model for ApiResponseGlobalVariableMutationResponse.
+type ApiResponseGlobalVariableMutationResponse struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: http://localhost:/api/schemas/ApiResponseGlobalVariableMutationResponse.json
+	Schema *string `json:"$schema,omitempty"`
+
+	// Data Response data
+	Data GlobalVariableMutationResponse `json:"data"`
+
+	// Environments Per-environment data behind a multi-environment response
+	Environments nullable.Nullable[[]EnvironmentDataGlobalVariableMutationResponse] `json:"environments,omitempty"`
+
+	// FailedEnvironments Environments whose results are missing from a multi-environment response
+	FailedEnvironments nullable.Nullable[[]EnvironmentFailure] `json:"failedEnvironments,omitempty"`
+
+	// Success Whether the request was successful
+	Success bool `json:"success"`
+}
+
 // ApiResponseListGitCredential defines model for ApiResponseListGitCredential.
 type ApiResponseListGitCredential struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -289,6 +309,26 @@ type ApiResponseListGitCredential struct {
 
 	// Environments Per-environment data behind a multi-environment response
 	Environments nullable.Nullable[[]EnvironmentDataListGitCredential] `json:"environments,omitempty"`
+
+	// FailedEnvironments Environments whose results are missing from a multi-environment response
+	FailedEnvironments nullable.Nullable[[]EnvironmentFailure] `json:"failedEnvironments,omitempty"`
+
+	// Success Whether the request was successful
+	Success bool `json:"success"`
+}
+
+// ApiResponseListGlobalVariable defines model for ApiResponseListGlobalVariable.
+type ApiResponseListGlobalVariable struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: http://localhost:/api/schemas/ApiResponseListGlobalVariable.json
+	Schema *string `json:"$schema,omitempty"`
+
+	// Data Response data
+	Data nullable.Nullable[[]GlobalVariable] `json:"data"`
+
+	// Environments Per-environment data behind a multi-environment response
+	Environments nullable.Nullable[[]EnvironmentDataListGlobalVariable] `json:"environments,omitempty"`
 
 	// FailedEnvironments Environments whose results are missing from a multi-environment response
 	FailedEnvironments nullable.Nullable[[]EnvironmentFailure] `json:"failedEnvironments,omitempty"`
@@ -501,10 +541,28 @@ type EnvironmentDataGitRepository struct {
 	Environment EnvironmentRef `json:"environment"`
 }
 
+// EnvironmentDataGlobalVariableMutationResponse defines model for EnvironmentDataGlobalVariableMutationResponse.
+type EnvironmentDataGlobalVariableMutationResponse struct {
+	// Data Data reported by the environment
+	Data GlobalVariableMutationResponse `json:"data"`
+
+	// Environment Environment the data came from
+	Environment EnvironmentRef `json:"environment"`
+}
+
 // EnvironmentDataListGitCredential defines model for EnvironmentDataListGitCredential.
 type EnvironmentDataListGitCredential struct {
 	// Data Data reported by the environment
 	Data nullable.Nullable[[]GitCredential] `json:"data"`
+
+	// Environment Environment the data came from
+	Environment EnvironmentRef `json:"environment"`
+}
+
+// EnvironmentDataListGlobalVariable defines model for EnvironmentDataListGlobalVariable.
+type EnvironmentDataListGlobalVariable struct {
+	// Data Data reported by the environment
+	Data nullable.Nullable[[]GlobalVariable] `json:"data"`
 
 	// Environment Environment the data came from
 	Environment EnvironmentRef `json:"environment"`
@@ -553,6 +611,15 @@ type EnvironmentRef struct {
 
 	// Name Environment display name
 	Name string `json:"name"`
+}
+
+// EnvironmentSyncStatus defines model for EnvironmentSyncStatus.
+type EnvironmentSyncStatus struct {
+	EnvironmentId   string     `json:"environmentId"`
+	EnvironmentName *string    `json:"environmentName,omitempty"`
+	Error           *string    `json:"error,omitempty"`
+	LastSyncedAt    *time.Time `json:"lastSyncedAt,omitempty"`
+	Status          string     `json:"status"`
 }
 
 // ErrorDetail defines model for ErrorDetail.
@@ -831,6 +898,29 @@ type GitRepositoryProvider string
 // GitRepositorySshHostKeyVerification strict (known_hosts only), accept_new (trust on first use; default) or skip
 type GitRepositorySshHostKeyVerification string
 
+// GlobalVariable defines model for GlobalVariable.
+type GlobalVariable struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: http://localhost:/api/schemas/GlobalVariable.json
+	Schema               *string                     `json:"$schema,omitempty"`
+	AllEnvironments      *bool                       `json:"allEnvironments,omitempty"`
+	CreatedAt            *time.Time                  `json:"createdAt,omitempty"`
+	EnvironmentIds       nullable.Nullable[[]string] `json:"environmentIds,omitempty"`
+	Id                   *string                     `json:"id,omitempty"`
+	InjectIntoContainers *bool                       `json:"injectIntoContainers,omitempty"`
+	IsSecret             *bool                       `json:"isSecret,omitempty"`
+	Key                  *string                     `json:"key,omitempty"`
+	UpdatedAt            *time.Time                  `json:"updatedAt,omitempty"`
+	Value                *string                     `json:"value,omitempty"`
+}
+
+// GlobalVariableMutationResponse defines model for GlobalVariableMutationResponse.
+type GlobalVariableMutationResponse struct {
+	SyncResults nullable.Nullable[[]EnvironmentSyncStatus] `json:"syncResults,omitempty"`
+	Variable    *GlobalVariable                            `json:"variable,omitempty"`
+}
+
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -1098,6 +1188,12 @@ type CreateGitRepositoryJSONRequestBody = GitRepository
 
 // UpdateGitRepositoryJSONRequestBody defines body for UpdateGitRepository for application/json ContentType.
 type UpdateGitRepositoryJSONRequestBody = GitRepository
+
+// CreateVariableJSONRequestBody defines body for CreateVariable for application/json ContentType.
+type CreateVariableJSONRequestBody = GlobalVariable
+
+// UpdateVariableJSONRequestBody defines body for UpdateVariable for application/json ContentType.
+type UpdateVariableJSONRequestBody = GlobalVariable
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -1406,6 +1502,56 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /health (the `HealthCheck` operationId).
 	HealthCheck(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListVariables List global variables
+	//
+	// List all global variables with their environment scope (secret values are redacted).
+	//
+	// Corresponds with GET /variables (the `ListVariables` operationId).
+	ListVariables(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateVariableWithBody Create a global variable
+	//
+	// Create a global variable scoped to all or specific environments.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /variables (the `CreateVariable` operationId).
+	CreateVariableWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateVariable Create a global variable
+	//
+	// Create a global variable scoped to all or specific environments.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /variables (the `CreateVariable` operationId).
+	CreateVariable(ctx context.Context, body CreateVariableJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteVariable Delete a global variable
+	//
+	// Delete a global variable and re-sync affected environments.
+	//
+	// Corresponds with DELETE /variables/{id} (the `DeleteVariable` operationId).
+	DeleteVariable(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateVariableWithBody Update a global variable
+	//
+	// Update a global variable's key, value, secret flag, or environment scope
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /variables/{id} (the `UpdateVariable` operationId).
+	UpdateVariableWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateVariable Update a global variable
+	//
+	// Update a global variable's key, value, secret flag, or environment scope
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /variables/{id} (the `UpdateVariable` operationId).
+	UpdateVariable(ctx context.Context, id string, body UpdateVariableJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ListContainers List containers
@@ -1932,6 +2078,116 @@ func (c *Client) UpdateGitRepository(ctx context.Context, id string, body Update
 // Corresponds with GET /health (the `HealthCheck` operationId).
 func (c *Client) HealthCheck(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewHealthCheckRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListVariables List global variables
+//
+// List all global variables with their environment scope (secret values are redacted).
+//
+// Corresponds with GET /variables (the `ListVariables` operationId).
+func (c *Client) ListVariables(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListVariablesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateVariableWithBody Create a global variable
+//
+// Create a global variable scoped to all or specific environments.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /variables (the `CreateVariable` operationId).
+func (c *Client) CreateVariableWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateVariableRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateVariable Create a global variable
+//
+// Create a global variable scoped to all or specific environments.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /variables (the `CreateVariable` operationId).
+func (c *Client) CreateVariable(ctx context.Context, body CreateVariableJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateVariableRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteVariable Delete a global variable
+//
+// Delete a global variable and re-sync affected environments.
+//
+// Corresponds with DELETE /variables/{id} (the `DeleteVariable` operationId).
+func (c *Client) DeleteVariable(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteVariableRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateVariableWithBody Update a global variable
+//
+// # Update a global variable's key, value, secret flag, or environment scope
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /variables/{id} (the `UpdateVariable` operationId).
+func (c *Client) UpdateVariableWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateVariableRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateVariable Update a global variable
+//
+// # Update a global variable's key, value, secret flag, or environment scope
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /variables/{id} (the `UpdateVariable` operationId).
+func (c *Client) UpdateVariable(ctx context.Context, id string, body UpdateVariableJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateVariableRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3040,6 +3296,154 @@ func NewHealthCheckRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListVariablesRequest constructs an http.Request for the ListVariables method
+func NewListVariablesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/variables"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateVariableRequest calls the generic CreateVariable builder with application/json body
+func NewCreateVariableRequest(server string, body CreateVariableJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateVariableRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateVariableRequestWithBody constructs an http.Request for the CreateVariable method, with any body, and a specified content type
+func NewCreateVariableRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/variables"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteVariableRequest constructs an http.Request for the DeleteVariable method
+func NewDeleteVariableRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/variables/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateVariableRequest calls the generic UpdateVariable builder with application/json body
+func NewUpdateVariableRequest(server string, id string, body UpdateVariableJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateVariableRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateVariableRequestWithBody constructs an http.Request for the UpdateVariable method, with any body, and a specified content type
+func NewUpdateVariableRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/variables/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -3341,6 +3745,60 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /health (the `HealthCheck` operationId).
 	HealthCheckWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*HealthCheckResponse, error)
+
+	// ListVariablesWithResponse List global variables
+	//
+	// List all global variables with their environment scope (secret values are redacted).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /variables (the `ListVariables` operationId).
+	ListVariablesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListVariablesResponse, error)
+
+	// CreateVariableWithBodyWithResponse Create a global variable
+	//
+	// Create a global variable scoped to all or specific environments.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /variables (the `CreateVariable` operationId).
+	CreateVariableWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateVariableResponse, error)
+
+	// CreateVariableWithResponse Create a global variable
+	//
+	// Create a global variable scoped to all or specific environments.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /variables (the `CreateVariable` operationId).
+	CreateVariableWithResponse(ctx context.Context, body CreateVariableJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateVariableResponse, error)
+
+	// DeleteVariableWithResponse Delete a global variable
+	//
+	// Delete a global variable and re-sync affected environments.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /variables/{id} (the `DeleteVariable` operationId).
+	DeleteVariableWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteVariableResponse, error)
+
+	// UpdateVariableWithBodyWithResponse Update a global variable
+	//
+	// Update a global variable's key, value, secret flag, or environment scope
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /variables/{id} (the `UpdateVariable` operationId).
+	UpdateVariableWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateVariableResponse, error)
+
+	// UpdateVariableWithResponse Update a global variable
+	//
+	// Update a global variable's key, value, secret flag, or environment scope
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /variables/{id} (the `UpdateVariable` operationId).
+	UpdateVariableWithResponse(ctx context.Context, id string, body UpdateVariableJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateVariableResponse, error)
 }
 
 type ListContainersResponse struct {
@@ -4351,6 +4809,198 @@ func (r HealthCheckResponse) ContentType() string {
 	return ""
 }
 
+type ListVariablesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApiResponseListGlobalVariable
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListVariablesResponse) GetJSON200() *ApiResponseListGlobalVariable {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListVariablesResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListVariablesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListVariablesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListVariablesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListVariablesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateVariableResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApiResponseGlobalVariableMutationResponse
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateVariableResponse) GetJSON200() *ApiResponseGlobalVariableMutationResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r CreateVariableResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateVariableResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateVariableResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateVariableResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateVariableResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteVariableResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApiResponseGlobalVariableMutationResponse
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteVariableResponse) GetJSON200() *ApiResponseGlobalVariableMutationResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r DeleteVariableResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteVariableResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteVariableResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteVariableResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteVariableResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateVariableResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApiResponseGlobalVariableMutationResponse
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateVariableResponse) GetJSON200() *ApiResponseGlobalVariableMutationResponse {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r UpdateVariableResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateVariableResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateVariableResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateVariableResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateVariableResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListContainersWithResponse List containers
 //
 // Paginated list of containers.
@@ -4787,6 +5437,96 @@ func (c *ClientWithResponses) HealthCheckWithResponse(ctx context.Context, reqEd
 		return nil, err
 	}
 	return ParseHealthCheckResponse(rsp)
+}
+
+// ListVariablesWithResponse List global variables
+//
+// List all global variables with their environment scope (secret values are redacted).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /variables (the `ListVariables` operationId).
+func (c *ClientWithResponses) ListVariablesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListVariablesResponse, error) {
+	rsp, err := c.ListVariables(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListVariablesResponse(rsp)
+}
+
+// CreateVariableWithBodyWithResponse Create a global variable
+//
+// Create a global variable scoped to all or specific environments.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /variables (the `CreateVariable` operationId).
+func (c *ClientWithResponses) CreateVariableWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateVariableResponse, error) {
+	rsp, err := c.CreateVariableWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateVariableResponse(rsp)
+}
+
+// CreateVariableWithResponse Create a global variable
+//
+// Create a global variable scoped to all or specific environments.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /variables (the `CreateVariable` operationId).
+func (c *ClientWithResponses) CreateVariableWithResponse(ctx context.Context, body CreateVariableJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateVariableResponse, error) {
+	rsp, err := c.CreateVariable(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateVariableResponse(rsp)
+}
+
+// DeleteVariableWithResponse Delete a global variable
+//
+// Delete a global variable and re-sync affected environments.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /variables/{id} (the `DeleteVariable` operationId).
+func (c *ClientWithResponses) DeleteVariableWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteVariableResponse, error) {
+	rsp, err := c.DeleteVariable(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteVariableResponse(rsp)
+}
+
+// UpdateVariableWithBodyWithResponse Update a global variable
+//
+// # Update a global variable's key, value, secret flag, or environment scope
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /variables/{id} (the `UpdateVariable` operationId).
+func (c *ClientWithResponses) UpdateVariableWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateVariableResponse, error) {
+	rsp, err := c.UpdateVariableWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateVariableResponse(rsp)
+}
+
+// UpdateVariableWithResponse Update a global variable
+//
+// # Update a global variable's key, value, secret flag, or environment scope
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /variables/{id} (the `UpdateVariable` operationId).
+func (c *ClientWithResponses) UpdateVariableWithResponse(ctx context.Context, id string, body UpdateVariableJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateVariableResponse, error) {
+	rsp, err := c.UpdateVariable(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateVariableResponse(rsp)
 }
 
 // ParseListContainersResponse parses an HTTP response from a ListContainersWithResponse call
@@ -5465,6 +6205,138 @@ func ParseHealthCheckResponse(rsp *http.Response) (*HealthCheckResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest HealthResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListVariablesResponse parses an HTTP response from a ListVariablesWithResponse call
+func ParseListVariablesResponse(rsp *http.Response) (*ListVariablesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListVariablesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApiResponseListGlobalVariable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateVariableResponse parses an HTTP response from a CreateVariableWithResponse call
+func ParseCreateVariableResponse(rsp *http.Response) (*CreateVariableResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateVariableResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApiResponseGlobalVariableMutationResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteVariableResponse parses an HTTP response from a DeleteVariableWithResponse call
+func ParseDeleteVariableResponse(rsp *http.Response) (*DeleteVariableResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteVariableResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApiResponseGlobalVariableMutationResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateVariableResponse parses an HTTP response from a UpdateVariableWithResponse call
+func ParseUpdateVariableResponse(rsp *http.Response) (*UpdateVariableResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateVariableResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApiResponseGlobalVariableMutationResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
