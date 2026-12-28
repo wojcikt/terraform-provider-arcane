@@ -21,11 +21,11 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
       - name: Upgrade tools
         run: mise upgrade --bump --no-global
       - name: Create or update pull request
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           base: ${{ github.event.repository.default_branch }}
           branch: automation/mise-upgrade
